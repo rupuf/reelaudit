@@ -1,0 +1,4 @@
+av
+opencv-python-headless
+numpy
+Pillow
