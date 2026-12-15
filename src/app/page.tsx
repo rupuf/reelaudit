@@ -38,7 +38,7 @@ const FAQS = [
     a: "Upload MP4, MOV, or WEBM files for Instagram Reels (9:16), YouTube Shorts (9:16), or long-form YouTube videos (16:9).",
   },
   {
-    q: "How can I pay after my trial ends?",
+    q: "How can I pay for Starter or Pro?",
     a: "Pay securely in seconds with Google Pay, PhonePe, Paytm UPI, Credit/Debit Cards, or NetBanking.",
   },
 ];
@@ -651,7 +651,7 @@ export default function LandingPage() {
               Login
             </Link>
             <Link href="/signup" className="hover:text-[#F5F5F2]">
-              Free Trial
+              Get Started
             </Link>
             <a href={`mailto:${publicSettings.supportEmail}`} className="hover:text-[#F5F5F2]">
               {publicSettings.supportEmail}

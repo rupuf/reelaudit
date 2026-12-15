@@ -142,7 +142,7 @@ function LoginForm() {
           <p className="mt-5 text-center text-xs text-[#8A8A93]">
             New to {publicSettings.siteName}?{" "}
             <Link href="/signup" className="font-semibold text-[#F5F5F2] underline decoration-[#FF5A1F]/70 underline-offset-4 hover:text-white">
-              Start {publicSettings.trialDays}-Day Free Trial
+              Create Account &amp; Subscribe
             </Link>
           </p>
         </div>
