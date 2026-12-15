@@ -26,11 +26,14 @@ interface UploadStudioProps {
 }
 
 const NICHES = [
+  "Storytelling / History",
   "Tech & AI",
   "Finance & Business",
   "Motivation",
-  "Storytelling / History",
   "Education",
+  "Comedy / Roast",
+  "Gaming",
+  "Fitness & Health",
   "Lifestyle / Vlog",
 ];
 
@@ -254,7 +257,7 @@ export default function UploadStudio({
 
             <div>
               <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                2. Content Niche
+                2. Content Niche (Select or Type Custom)
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {NICHES.map((item) => {
@@ -275,6 +278,13 @@ export default function UploadStudio({
                   );
                 })}
               </div>
+              <input
+                type="text"
+                value={niche}
+                onChange={(e) => setNiche(e.target.value)}
+                placeholder="Apna custom niche likho (e.g. Horror Story, Cricket, Cooking, Facts...)"
+                className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-orange-500/70 focus:outline-none"
+              />
             </div>
           </div>
 

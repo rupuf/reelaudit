@@ -69,6 +69,62 @@ function StudioWorkspace() {
     }
   };
 
+  const extractCompactAudioWav = async (file: File): Promise<Blob | null> => {
+    // Only decode audio client-side for files <= 150 MB to keep browser memory safe
+    if (file.size > 150 * 1024 * 1024) return null;
+    let audioCtx: AudioContext | null = null;
+    try {
+      const buf = await file.arrayBuffer();
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtx = new Ctx();
+      const decoded = await audioCtx.decodeAudioData(buf);
+      const targetRate = 12000;
+      const maxSeconds = Math.min(decoded.duration, 90);
+      const frameCount = Math.max(1, Math.floor(maxSeconds * targetRate));
+      const offline = new OfflineAudioContext(1, frameCount, targetRate);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      const samples = rendered.getChannelData(0);
+
+      // Encode 16-bit PCM WAV (~24 KB/sec -> 90s = ~2.1 MB)
+      const wavBuffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(wavBuffer);
+      const writeStr = (offset: number, str: string) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([wavBuffer], { type: "audio/wav" });
+    } catch {
+      return null;
+    } finally {
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+      }
+    }
+  };
+
   const extractBrowserTelemetry = async (file: File, srcUrl: string) => {
     try {
       const vid = document.createElement("video");
@@ -162,17 +218,23 @@ function StudioWorkspace() {
     }, 1800);
 
     try {
-      const browserTelemetry = await extractBrowserTelemetry(file, objUrl);
+      const [browserTelemetry, audioWav] = await Promise.all([
+        extractBrowserTelemetry(file, objUrl),
+        extractCompactAudioWav(file),
+      ]);
       const fd = new FormData();
       fd.append("fileName", file.name);
       fd.append("platform", platform);
-      fd.append("niche", niche);
+      fd.append("niche", niche.trim() || "General Creator");
       fd.append("language", language);
       if (browserTelemetry) {
         fd.append("telemetry", JSON.stringify(browserTelemetry));
       }
-      // Attach raw video file if <= 3.5 MB (Vercel serverless safe) or when telemetry wasn't extracted
-      if (file.size <= 3.5 * 1024 * 1024 || !browserTelemetry) {
+      if (audioWav && audioWav.size <= 3.0 * 1024 * 1024) {
+        fd.append("audio", audioWav, "audio.wav");
+      }
+      // Attach raw video file if <= 3.0 MB and no audioWav (or when telemetry wasn't extracted)
+      if ((file.size <= 3.0 * 1024 * 1024 && !audioWav) || !browserTelemetry) {
         fd.append("video", file);
       }
 

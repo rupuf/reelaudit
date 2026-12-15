@@ -44,6 +44,38 @@ function getOpenAICompatibleEndpoint(provider: AIProviderId): {
   throw new Error(`Unsupported OpenAI-compatible provider: ${provider}`);
 }
 
+export async function transcribeAudioWithWhisper(opts: {
+  provider: "openai" | "groq";
+  apiKey: string;
+  audioBlob: Blob;
+  fileName: string;
+}): Promise<string> {
+  const { provider, apiKey, audioBlob, fileName } = opts;
+  const endpoint =
+    provider === "groq"
+      ? "https://api.groq.com/openai/v1/audio/transcriptions"
+      : "https://api.openai.com/v1/audio/transcriptions";
+  const model = provider === "groq" ? "whisper-large-v3-turbo" : "whisper-1";
+
+  const fd = new FormData();
+  fd.append("file", audioBlob, fileName || "audio.wav");
+  fd.append("model", model);
+  fd.append("response_format", "text");
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: fd,
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    throw new Error(`Whisper (${res.status}): ${await res.text()}`);
+  }
+  return (await res.text()).trim();
+}
+
 export async function runProviderJsonPrompt(opts: {
   provider: AIProviderId;
   apiKey: string;
@@ -63,7 +95,7 @@ export async function runProviderJsonPrompt(opts: {
     maxTokens = 2048,
   } = opts;
 
-  const trimmedFrames = keyframes.filter((k) => k?.dataUrl).slice(0, 2);
+  const trimmedFrames = keyframes.filter((k) => k?.dataUrl).slice(0, 4);
 
   if (provider === "anthropic") {
     const contentBlocks: Array<Record<string, unknown>> = [];

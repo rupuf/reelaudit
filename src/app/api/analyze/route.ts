@@ -15,8 +15,8 @@ import { computeAccessState, getSessionUser, toUserPublic } from "@/lib/auth";
 import { getAllSettings, getPublicSettings } from "@/lib/settings";
 import { dbGet, dbRun } from "@/lib/db";
 import { generateId } from "@/lib/crypto";
-import { AIProviderId, getProviderMeta, resolveActiveAI } from "@/lib/aiProviders";
-import { runProviderJsonPrompt } from "@/lib/aiClient";
+import { AIProviderId, getProviderKey, getProviderMeta, resolveActiveAI } from "@/lib/aiProviders";
+import { runProviderJsonPrompt, transcribeAudioWithWhisper } from "@/lib/aiClient";
 
 const execFileAsync = promisify(execFile);
 
@@ -284,14 +284,24 @@ async function analyzeWithProvider(opts: {
   niche: string;
   language: LanguageMode;
   telemetry: LocalTelemetry;
+  spokenTranscript?: string;
 }): Promise<AuditReport> {
-  const { provider, apiKey, model, fileName, platform, niche, language, telemetry } = opts;
+  const { provider, apiKey, model, fileName, platform, niche, language, telemetry, spokenTranscript } = opts;
   const langRule =
     language === "Hinglish"
       ? "Write ALL titles, summaries, mistake titles, descriptions, fixes, hook rewrites, captions, and thumbnail ideas in natural, crisp creator Hinglish (Hindi words written cleanly in Roman script + English tech terms)."
       : "Write ALL titles, summaries, mistake titles, descriptions, fixes, hook rewrites, captions, and thumbnail ideas in crisp, punchy English.";
 
-  const prompt = `You are an elite short-form & YouTube video retention strategist. Inspect the uploaded video's real measured telemetry and keyframe screenshots for "${platform}" in the "${niche}" niche.
+  const transcriptBlock = spokenTranscript
+    ? `\nACTUAL SPOKEN TRANSCRIPT FROM VIDEO (word-for-word):\n"""\n${spokenTranscript.slice(0, 3500)}\n"""\n`
+    : "\n(No spoken transcript could be extracted — rely strictly on the attached visual keyframe screenshots and measured telemetry.)\n";
+
+  const prompt = `You are an elite short-form & YouTube video retention strategist. Inspect the uploaded video's real measured telemetry, spoken transcript, and keyframe screenshots for "${platform}" in the "${niche}" niche.
+
+CRITICAL GROUNDING RULE:
+- Base your ENTIRE analysis (summary, mistakes, hookRewrites, cutPlan, seo titles/caption/hashtags) STRICTLY on the ACTUAL spoken transcript and visual keyframes below.
+- Quote or reference the actual opening line / story / topic from the video.
+- NEVER invent generic cliché topics (like "AI trends" or "TechTips") unless the video's transcript or visuals actually talk about them!
 
 Measured telemetry:
 ${JSON.stringify({
@@ -299,7 +309,7 @@ ${JSON.stringify({
   audio: telemetry.audio,
   visual: telemetry.visual,
 })}
-
+${transcriptBlock}
 ${langRule}
 
 Analyze:
@@ -447,13 +457,14 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const videoFile = formData.get("video");
+    const audioFile = formData.get("audio");
     const rawTelemetryStr = formData.get("telemetry") as string | null;
     const fileName =
       (videoFile instanceof File ? videoFile.name : "") ||
       ((formData.get("fileName") as string) || "uploaded_video.mp4");
     const fileType = videoFile instanceof File ? videoFile.type : "video/mp4";
 
-    if (!(videoFile instanceof File) && !rawTelemetryStr) {
+    if (!(videoFile instanceof File) && !(audioFile instanceof File) && !rawTelemetryStr) {
       return NextResponse.json({ error: "Please upload a valid video file." }, { status: 400 });
     }
 
@@ -519,6 +530,43 @@ export async function POST(req: NextRequest) {
 
     const mimeType = inferMimeType(fileName, fileType);
 
+    // Extract real spoken transcript via Whisper if audio/video & OpenAI/Groq key are available
+    let spokenTranscript = "";
+    const transcribeTarget =
+      audioFile instanceof File
+        ? { blob: audioFile, name: "audio.wav" }
+        : videoFile instanceof File && videoFile.size <= 3.5 * 1024 * 1024
+          ? { blob: videoFile, name: fileName }
+          : null;
+
+    if (transcribeTarget && resolvedAI.provider !== "gemini") {
+      const groqKey = getProviderKey(adminSettings, "groq");
+      const openaiKey = getProviderKey(adminSettings, "openai");
+      const whisperCreds =
+        resolvedAI.provider === "groq" && resolvedAI.apiKey
+          ? { provider: "groq" as const, apiKey: resolvedAI.apiKey }
+          : resolvedAI.provider === "openai" && resolvedAI.apiKey
+            ? { provider: "openai" as const, apiKey: resolvedAI.apiKey }
+            : openaiKey
+              ? { provider: "openai" as const, apiKey: openaiKey }
+              : groqKey
+                ? { provider: "groq" as const, apiKey: groqKey }
+                : null;
+
+      if (whisperCreds) {
+        try {
+          spokenTranscript = await transcribeAudioWithWhisper({
+            provider: whisperCreds.provider,
+            apiKey: whisperCreds.apiKey,
+            audioBlob: transcribeTarget.blob,
+            fileName: transcribeTarget.name,
+          });
+        } catch {
+          spokenTranscript = "";
+        }
+      }
+    }
+
     let report: AuditReport;
     if (usedKey && resolvedAI.provider === "gemini" && tmpPath) {
       try {
@@ -560,6 +608,7 @@ export async function POST(req: NextRequest) {
           niche,
           language,
           telemetry: finalTelemetry,
+          spokenTranscript,
         });
       } catch (aiErr) {
         const msg = aiErr instanceof Error ? aiErr.message : "AI analysis failed";
