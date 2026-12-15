@@ -95,7 +95,7 @@ export async function runProviderJsonPrompt(opts: {
     maxTokens = 2048,
   } = opts;
 
-  const trimmedFrames = keyframes.filter((k) => k?.dataUrl).slice(0, 4);
+  const trimmedFrames = keyframes.filter((k) => k?.dataUrl).slice(0, 6);
 
   if (provider === "anthropic") {
     const contentBlocks: Array<Record<string, unknown>> = [];

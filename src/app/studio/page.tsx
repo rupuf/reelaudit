@@ -143,13 +143,13 @@ function StudioWorkspace() {
       const keyframes: Array<{ timestamp: number; dataUrl: string }> = [];
 
       const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 360 / Math.max(1, vw));
-      canvas.width = Math.max(160, Math.round(vw * scale));
-      canvas.height = Math.max(160, Math.round(vh * scale));
+      const scale = Math.min(1, 480 / Math.max(1, vw));
+      canvas.width = Math.max(180, Math.round(vw * scale));
+      canvas.height = Math.max(180, Math.round(vh * scale));
       const ctx = canvas.getContext("2d");
 
       if (ctx && dur > 0) {
-        const stamps = [0.2, dur * 0.28, dur * 0.58, Math.max(0.5, dur - 0.8)];
+        const stamps = [0.2, dur * 0.16, dur * 0.36, dur * 0.56, dur * 0.76, Math.max(0.5, dur - 0.6)];
         for (const t of stamps) {
           vid.currentTime = Math.min(dur - 0.1, Math.max(0, t));
           await new Promise<void>((r) => {
@@ -159,7 +159,7 @@ function StudioWorkspace() {
           ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
           keyframes.push({
             timestamp: Number(t.toFixed(1)),
-            dataUrl: canvas.toDataURL("image/jpeg", 0.65),
+            dataUrl: canvas.toDataURL("image/jpeg", 0.72),
           });
         }
       }

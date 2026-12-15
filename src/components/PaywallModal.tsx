@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, CreditCard, Crown, Loader2, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import OfferCountdownBanner from "./OfferCountdownBanner";
 
 interface PaywallModalProps {
   open: boolean;
@@ -203,7 +204,10 @@ export default function PaywallModal({
           </div>
         ) : (
           <>
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <div className="mt-4">
+              <OfferCountdownBanner compact />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
               {[
                 {
                   id: "starter" as const,
@@ -240,7 +244,11 @@ export default function PaywallModal({
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 font-mono text-lg font-bold text-white">₹{pl.price}/mo</div>
+                    <div className="mt-1 flex items-baseline gap-1.5">
+                      <span className="font-mono text-lg font-bold text-white">₹{pl.price}</span>
+                      <span className="font-mono text-[11px] text-zinc-500 line-through">₹{pl.price * 10}</span>
+                      <span className="font-mono text-[10px] text-[#8A8A93]">/mo</span>
+                    </div>
                     <div className="mt-0.5 text-[10px] text-[#8A8A93]">{pl.desc}</div>
                   </button>
                 );
@@ -249,11 +257,14 @@ export default function PaywallModal({
 
             <div className="mt-3.5 rounded-xl border border-white/[0.08] bg-[#060607] p-4">
               <div className="flex items-baseline justify-between">
-                <div>
+                <div className="flex items-baseline gap-2">
                   <span className="font-mono text-2xl font-bold text-[#F5F5F2]">
                     ₹{activePrice}
                   </span>
-                  <span className="ml-1 font-mono text-xs text-[#8A8A93]">/ month</span>
+                  <span className="font-mono text-xs text-zinc-500 line-through">
+                    ₹{activePrice * 10}
+                  </span>
+                  <span className="font-mono text-xs text-[#8A8A93]">/ month</span>
                 </div>
                 <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
                   Instant Activation

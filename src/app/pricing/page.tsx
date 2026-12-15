@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Crown } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import PaywallModal from "@/components/PaywallModal";
+import OfferCountdownBanner from "@/components/OfferCountdownBanner";
 import { useAuth } from "@/components/AuthProvider";
 
 export default function PricingPage() {
@@ -29,6 +30,7 @@ export default function PricingPage() {
           <p className="mt-3 text-sm text-[#8A8A93]">
             Instant activation with UPI, Cards, or NetBanking. Upgrade to Pro for extra AI viral packaging &amp; PDF exports.
           </p>
+          <OfferCountdownBanner />
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-2">
@@ -41,9 +43,15 @@ export default function PricingPage() {
               <h2 className="mt-3 text-xl font-bold text-[#F5F5F2]">
                 {publicSettings.siteName} Starter
               </h2>
-              <div className="mt-3 flex items-baseline gap-1.5">
+              <div className="mt-3 flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
                   ₹{publicSettings.starterPriceInr}
+                </span>
+                <span className="font-mono text-sm text-zinc-500 line-through">
+                  ₹{publicSettings.starterPriceInr * 10}
+                </span>
+                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                  90% OFF
                 </span>
                 <span className="font-mono text-xs text-[#8A8A93]">/ month</span>
               </div>
@@ -103,9 +111,15 @@ export default function PricingPage() {
               <h2 className="mt-3 text-xl font-bold text-[#F5F5F2]">
                 {publicSettings.siteName} Pro Monthly
               </h2>
-              <div className="mt-3 flex items-baseline gap-1.5">
+              <div className="mt-3 flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
                   ₹{publicSettings.proPriceInr}
+                </span>
+                <span className="font-mono text-sm text-zinc-500 line-through">
+                  ₹{publicSettings.proPriceInr * 10}
+                </span>
+                <span className="rounded bg-[#FF5A1F]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FF5A1F]">
+                  90% OFF
                 </span>
                 <span className="font-mono text-xs text-[#8A8A93]">/ month</span>
               </div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, CreditCard, Crown, Loader2, Receipt, ShieldCheck } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import PaywallModal from "@/components/PaywallModal";
+import OfferCountdownBanner from "@/components/OfferCountdownBanner";
 import { useAuth } from "@/components/AuthProvider";
 import { PaymentRecord } from "@/types/audit";
 
@@ -116,9 +117,16 @@ export default function BillingPage() {
                   {publicSettings.siteName} PRO
                 </span>
               </div>
-              <div className="mt-3 flex items-baseline gap-1">
+              <div className="mt-3 flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-3xl font-bold text-[#F5F5F2]">₹{publicSettings.proPriceInr}</span>
+                <span className="font-mono text-xs text-zinc-500 line-through">₹{publicSettings.proPriceInr * 10}</span>
+                <span className="rounded bg-[#FF5A1F]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FF5A1F]">
+                  90% OFF
+                </span>
                 <span className="font-mono text-xs text-[#8A8A93]">/ 30 days (Starter ₹{publicSettings.starterPriceInr})</span>
+              </div>
+              <div className="mt-3">
+                <OfferCountdownBanner compact />
               </div>
               <ul className="mt-4 space-y-2 text-xs text-[#D4D4DC]">
                 <li className="flex items-center gap-2">
