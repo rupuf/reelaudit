@@ -11,8 +11,8 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
   return NextResponse.json({
-    settings: getAllSettings(),
-    publicSettings: getPublicSettings(),
+    settings: await getAllSettings(),
+    publicSettings: await getPublicSettings(),
   });
 }
 
@@ -24,11 +24,11 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Partial<AdminSettings>;
-    const updated = updateSettings(body);
+    const updated = await updateSettings(body);
     return NextResponse.json({
       ok: true,
       settings: updated,
-      publicSettings: getPublicSettings(),
+      publicSettings: await getPublicSettings(),
     });
   } catch (err) {
     return NextResponse.json(

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { dbGet, dbRun } from "./db";
 import { getPublicSettings } from "./settings";
 import { AccessState, PublicSettings, UserPublic } from "@/types/audit";
 
@@ -42,9 +42,8 @@ export function toUserPublic(row: DbUserRow): UserPublic {
 
 export function computeAccessState(
   user: UserPublic | null,
-  settings?: PublicSettings
+  pub: PublicSettings
 ): AccessState {
-  const pub = settings || getPublicSettings();
 
   if (!user) {
     return {
@@ -135,14 +134,17 @@ export function computeAccessState(
 }
 
 export async function createSession(userId: string): Promise<string> {
-  const db = getDb();
   const token = crypto.randomBytes(32).toString("hex");
   const now = new Date();
   const expires = new Date(now.getTime() + 30 * 86400 * 1000);
 
-  db.prepare(
-    "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
-  ).run(token, userId, expires.toISOString(), now.toISOString());
+  await dbRun(
+    "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+    token,
+    userId,
+    expires.toISOString(),
+    now.toISOString()
+  );
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
@@ -159,8 +161,7 @@ export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) {
-    const db = getDb();
-    db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+    await dbRun("DELETE FROM sessions WHERE token = ?", token);
   }
   cookieStore.set(SESSION_COOKIE, "", {
     httpOnly: true,
@@ -175,20 +176,21 @@ export async function getSessionUser(): Promise<UserPublic | null> {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const db = getDb();
-  const session = db
-    .prepare("SELECT user_id, expires_at FROM sessions WHERE token = ?")
-    .get(token) as { user_id: string; expires_at: string } | undefined;
+  const session = await dbGet<{ user_id: string; expires_at: string }>(
+    "SELECT user_id, expires_at FROM sessions WHERE token = ?",
+    token
+  );
 
   if (!session) return null;
   if (new Date(session.expires_at).getTime() <= Date.now()) {
-    db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+    await dbRun("DELETE FROM sessions WHERE token = ?", token);
     return null;
   }
 
-  const userRow = db
-    .prepare("SELECT * FROM users WHERE id = ?")
-    .get(session.user_id) as DbUserRow | undefined;
+  const userRow = await dbGet<DbUserRow>(
+    "SELECT * FROM users WHERE id = ?",
+    session.user_id
+  );
 
   if (!userRow) return null;
   return toUserPublic(userRow);

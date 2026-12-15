@@ -580,14 +580,14 @@ export default function AdminPanelPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Global Gemini 2.5 Flash API Key (All Users Benefit)
+                  Global AI Engine API Key (NVIDIA NIM `nvapi-...` or Gemini `AIzaSy...`)
                 </label>
                 <div className="relative">
                   <input
                     type={showGeminiKey ? "text" : "password"}
                     value={settings.gemini_api_key}
                     onChange={(e) => setSettings({ ...settings, gemini_api_key: e.target.value })}
-                    placeholder="AIzaSy..."
+                    placeholder="nvapi-... or AIzaSy..."
                     className="w-full rounded-xl border border-zinc-800 bg-[#09090B] py-2.5 pl-3.5 pr-10 font-mono text-xs text-white focus:border-violet-500 focus:outline-none"
                   />
                   <button

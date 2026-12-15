@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { computeAccessState, getSessionUser, toUserPublic } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbAll, dbGet } from "@/lib/db";
 import { getPublicSettings } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -11,12 +11,10 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
-  const db = getDb();
-  const pub = getPublicSettings();
-
-  const userRows = db
-    .prepare("SELECT * FROM users ORDER BY created_at DESC")
-    .all() as unknown as Array<Parameters<typeof toUserPublic>[0]>;
+  const pub = await getPublicSettings();
+  const userRows = await dbAll<Parameters<typeof toUserPublic>[0]>(
+    "SELECT * FROM users ORDER BY created_at DESC"
+  );
 
   let activeTrials = 0;
   let activePros = 0;
@@ -31,41 +29,37 @@ export async function GET() {
     else expiredUsers += 1;
   }
 
-  const paidAgg = db
-    .prepare("SELECT COALESCE(SUM(amount_inr), 0) as rev, COUNT(*) as cnt FROM payments WHERE status = 'paid'")
-    .get() as { rev: number; cnt: number };
+  const paidAgg = await dbGet<{ rev: number | string; cnt: number | string }>(
+    "SELECT COALESCE(SUM(amount_inr), 0) as rev, COUNT(*) as cnt FROM payments WHERE status = 'paid'"
+  );
 
-  const totalAudits = (
-    db.prepare("SELECT COUNT(*) as cnt FROM audits").get() as { cnt: number }
-  ).cnt;
+  const auditsAgg = await dbGet<{ cnt: number | string }>(
+    "SELECT COUNT(*) as cnt FROM audits"
+  );
 
-  const recentAudits = db
-    .prepare(
-      `SELECT a.id, a.file_name, a.platform, a.niche, a.engine, a.viral_score, a.verdict, a.created_at, u.email as user_email
-       FROM audits a LEFT JOIN users u ON a.user_id = u.id
-       ORDER BY a.created_at DESC LIMIT 12`
-    )
-    .all();
+  const recentAudits = await dbAll(
+    `SELECT a.id, a.file_name, a.platform, a.niche, a.engine, a.viral_score, a.verdict, a.created_at, u.email as user_email
+     FROM audits a LEFT JOIN users u ON a.user_id = u.id
+     ORDER BY a.created_at DESC LIMIT 12`
+  );
 
-  const payments = db
-    .prepare(
-      `SELECT id, user_id as userId, user_email as userEmail, amount_inr as amountInr, currency, status, mode,
-              razorpay_order_id as razorpayOrderId, razorpay_payment_id as razorpayPaymentId, plan_name as planName, created_at as createdAt
-       FROM payments ORDER BY created_at DESC LIMIT 50`
-    )
-    .all();
+  const payments = await dbAll(
+    `SELECT id, user_id as "userId", user_email as "userEmail", amount_inr as "amountInr", currency, status, mode,
+            razorpay_order_id as "razorpayOrderId", razorpay_payment_id as "razorpayPaymentId", plan_name as "planName", created_at as "createdAt"
+     FROM payments ORDER BY created_at DESC LIMIT 50`
+  );
 
-  // Build 7-day trend series for Revenue & Signups chart
   const chartData: Array<{ day: string; signups: number; revenueInr: number }> = [];
   for (let d = 6; d >= 0; d--) {
     const dt = new Date(Date.now() - d * 86400 * 1000);
     const isoPrefix = dt.toISOString().slice(0, 10);
     const label = dt.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
     const signups = userRows.filter((u) => u.created_at.startsWith(isoPrefix)).length;
-    const revRow = db
-      .prepare("SELECT COALESCE(SUM(amount_inr), 0) as s FROM payments WHERE status = 'paid' AND created_at LIKE ?")
-      .get(`${isoPrefix}%`) as { s: number };
-    chartData.push({ day: label, signups, revenueInr: revRow?.s || 0 });
+    const revRow = await dbGet<{ s: number | string }>(
+      "SELECT COALESCE(SUM(amount_inr), 0) as s FROM payments WHERE status = 'paid' AND created_at LIKE ?",
+      `${isoPrefix}%`
+    );
+    chartData.push({ day: label, signups, revenueInr: Number(revRow?.s || 0) });
   }
 
   return NextResponse.json({
@@ -74,9 +68,9 @@ export async function GET() {
       activeTrials,
       activePros,
       expiredUsers,
-      totalRevenueInr: paidAgg?.rev || 0,
-      paidOrdersCount: paidAgg?.cnt || 0,
-      totalAudits,
+      totalRevenueInr: Number(paidAgg?.rev || 0),
+      paidOrdersCount: Number(paidAgg?.cnt || 0),
+      totalAudits: Number(auditsAgg?.cnt || 0),
     },
     chartData,
     recentAudits,

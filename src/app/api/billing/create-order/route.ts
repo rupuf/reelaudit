@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { getAllSettings } from "@/lib/settings";
-import { getDb } from "@/lib/db";
+import { dbRun } from "@/lib/db";
 import { generateId } from "@/lib/crypto";
 
 export const runtime = "nodejs";
@@ -12,13 +12,12 @@ export async function POST() {
     return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   }
 
-  const settings = getAllSettings();
+  const settings = await getAllSettings();
   const amountInr = Math.max(1, Number.parseInt(settings.monthly_price_inr, 10) || 299);
   const amountPaise = amountInr * 100;
   const planName = `${settings.site_name} Pro Monthly`;
   const keyId = settings.razorpay_key_id.trim();
   const keySecret = settings.razorpay_key_secret.trim();
-  const db = getDb();
   const nowIso = new Date().toISOString();
 
   // If Razorpay keys are configured in Admin Panel, create a real Razorpay Order
@@ -61,10 +60,9 @@ export async function POST() {
         );
       }
 
-      db.prepare(
+      await dbRun(
         `INSERT INTO payments (id, user_id, user_email, amount_inr, currency, status, mode, razorpay_order_id, razorpay_payment_id, razorpay_signature, plan_name, created_at)
-         VALUES (?, ?, ?, ?, 'INR', 'created', ?, ?, NULL, NULL, ?, ?)`
-      ).run(
+         VALUES (?, ?, ?, ?, 'INR', 'created', ?, ?, NULL, NULL, ?, ?)`,
         generateId("pay"),
         user.id,
         user.email,
@@ -96,10 +94,17 @@ export async function POST() {
 
   // Fallback Sandbox Order when Razorpay keys have not been configured in Admin Panel yet
   const sandboxOrderId = `order_sandbox_${Date.now()}`;
-  db.prepare(
+  await dbRun(
     `INSERT INTO payments (id, user_id, user_email, amount_inr, currency, status, mode, razorpay_order_id, razorpay_payment_id, razorpay_signature, plan_name, created_at)
-     VALUES (?, ?, ?, ?, 'INR', 'created', 'sandbox', ?, NULL, NULL, ?, ?)`
-  ).run(generateId("pay"), user.id, user.email, amountInr, sandboxOrderId, planName, nowIso);
+     VALUES (?, ?, ?, ?, 'INR', 'created', 'sandbox', ?, NULL, NULL, ?, ?)`,
+    generateId("pay"),
+    user.id,
+    user.email,
+    amountInr,
+    sandboxOrderId,
+    planName,
+    nowIso
+  );
 
   return NextResponse.json({
     mode: "sandbox",

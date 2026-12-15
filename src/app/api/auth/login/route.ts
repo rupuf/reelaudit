@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { dbGet } from "@/lib/db";
 import { verifyPassword } from "@/lib/crypto";
 import { getPublicSettings } from "@/lib/settings";
 import { computeAccessState, createSession, toUserPublic } from "@/lib/auth";
@@ -16,17 +16,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
     }
 
-    const db = getDb();
-    const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
-      | (Parameters<typeof toUserPublic>[0] & { password_hash: string })
-      | undefined;
+    const row = await dbGet<Parameters<typeof toUserPublic>[0] & { password_hash: string }>(
+      "SELECT * FROM users WHERE email = ?",
+      email
+    );
 
     if (!row || !verifyPassword(password, row.password_hash)) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
     await createSession(row.id);
-    const pub = getPublicSettings();
+    const pub = await getPublicSettings();
     const user = toUserPublic(row);
     const access = computeAccessState(user, pub);
 

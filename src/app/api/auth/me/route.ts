@@ -5,7 +5,7 @@ import { getPublicSettings } from "@/lib/settings";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const publicSettings = getPublicSettings();
+  const publicSettings = await getPublicSettings();
   const user = await getSessionUser();
   const access = computeAccessState(user, publicSettings);
   return NextResponse.json({ user, access, publicSettings });

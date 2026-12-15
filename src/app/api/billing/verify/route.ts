@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { computeAccessState, getSessionUser, toUserPublic } from "@/lib/auth";
 import { getAllSettings, getPublicSettings } from "@/lib/settings";
-import { getDb } from "@/lib/db";
+import { dbGet, dbRun } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -23,18 +23,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing order ID." }, { status: 400 });
     }
 
-    const db = getDb();
-    const payRow = db
-      .prepare("SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?")
-      .get(orderId, user.id) as
-      | { id: string; mode: string; status: string }
-      | undefined;
+    const payRow = await dbGet<{ id: string; mode: string; status: string }>(
+      "SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?",
+      orderId,
+      user.id
+    );
 
     if (!payRow) {
       return NextResponse.json({ error: "Order not found for current user." }, { status: 404 });
     }
 
-    const settings = getAllSettings();
+    const settings = await getAllSettings();
     const keySecret = settings.razorpay_key_secret.trim();
 
     if (!isSandbox) {
@@ -53,7 +52,7 @@ export async function POST(req: NextRequest) {
       const expBuf = Buffer.from(expected, "hex");
       const sigBuf = Buffer.from(signature, "hex");
       if (expBuf.length !== sigBuf.length || !crypto.timingSafeEqual(expBuf, sigBuf)) {
-        db.prepare("UPDATE payments SET status = 'failed' WHERE id = ?").run(payRow.id);
+        await dbRun("UPDATE payments SET status = 'failed' WHERE id = ?", payRow.id);
         return NextResponse.json(
           { error: "Razorpay signature verification failed." },
           { status: 400 }
@@ -67,11 +66,14 @@ export async function POST(req: NextRequest) {
     }
 
     const finalPayId = paymentId || `pay_sandbox_${Date.now()}`;
-    db.prepare(
+    await dbRun(
       `UPDATE payments
        SET status = 'paid', razorpay_payment_id = ?, razorpay_signature = ?
-       WHERE id = ?`
-    ).run(finalPayId, signature || "sandbox_verified", payRow.id);
+       WHERE id = ?`,
+      finalPayId,
+      signature || "sandbox_verified",
+      payRow.id
+    );
 
     // Activate 30-day Pro subscription cleanly (extend if already active)
     const baseMs =
@@ -82,15 +84,19 @@ export async function POST(req: NextRequest) {
         : Date.now();
     const nextExpiry = new Date(baseMs + 30 * 86400 * 1000).toISOString();
 
-    db.prepare(
-      `UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?`
-    ).run(nextExpiry, user.id);
+    await dbRun(
+      `UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?`,
+      nextExpiry,
+      user.id
+    );
 
-    const freshRow = db
-      .prepare("SELECT * FROM users WHERE id = ?")
-      .get(user.id) as unknown as Parameters<typeof toUserPublic>[0];
+    const freshRow = await dbGet<Parameters<typeof toUserPublic>[0]>(
+      "SELECT * FROM users WHERE id = ?",
+      user.id
+    );
+    if (!freshRow) throw new Error("User not found.");
     const freshUser = toUserPublic(freshRow);
-    const access = computeAccessState(freshUser, getPublicSettings());
+    const access = computeAccessState(freshUser, await getPublicSettings());
 
     return NextResponse.json({
       ok: true,

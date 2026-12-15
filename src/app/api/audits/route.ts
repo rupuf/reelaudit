@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbAll, dbRun } from "@/lib/db";
 import { AuditReport } from "@/types/audit";
 
 export const runtime = "nodejs";
@@ -11,13 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT id, file_name, platform, niche, language, engine, viral_score, hook_score, retention_score, av_score, verdict, created_at
-       FROM audits WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`
-    )
-    .all(user.id) as Array<{
+  const rows = await dbAll<{
     id: string;
     file_name: string;
     platform: string;
@@ -30,7 +24,11 @@ export async function GET() {
     av_score: number;
     verdict: string;
     created_at: string;
-  }>;
+  }>(
+    `SELECT id, file_name, platform, niche, language, engine, viral_score, hook_score, retention_score, av_score, verdict, created_at
+     FROM audits WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`,
+    user.id
+  );
 
   return NextResponse.json({ audits: rows });
 }
@@ -43,12 +41,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const report = (await req.json()) as AuditReport;
-    const db = getDb();
     const id = report.id || `demo_${Date.now()}`;
-    db.prepare(
-      `INSERT OR REPLACE INTO audits (id, user_id, file_name, platform, niche, language, engine, viral_score, hook_score, retention_score, av_score, verdict, report_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
+    await dbRun(
+      `INSERT INTO audits (id, user_id, file_name, platform, niche, language, engine, viral_score, hook_score, retention_score, av_score, verdict, report_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET report_json = excluded.report_json`,
       id,
       user.id,
       report.fileName,

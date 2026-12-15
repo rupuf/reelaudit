@@ -1,4 +1,4 @@
-import { getDb } from "./db";
+import { dbAll, dbRun } from "./db";
 import { AdminSettings, PublicSettings } from "@/types/audit";
 
 const SETTING_KEYS: Array<keyof AdminSettings> = [
@@ -14,12 +14,10 @@ const SETTING_KEYS: Array<keyof AdminSettings> = [
   "support_email",
 ];
 
-export function getAllSettings(): AdminSettings {
-  const db = getDb();
-  const rows = db.prepare("SELECT key, value FROM app_settings").all() as Array<{
-    key: string;
-    value: string;
-  }>;
+export async function getAllSettings(): Promise<AdminSettings> {
+  const rows = await dbAll<{ key: string; value: string }>(
+    "SELECT key, value FROM app_settings"
+  );
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
 
@@ -37,8 +35,8 @@ export function getAllSettings(): AdminSettings {
   };
 }
 
-export function getPublicSettings(): PublicSettings {
-  const s = getAllSettings();
+export async function getPublicSettings(): Promise<PublicSettings> {
+  const s = await getAllSettings();
   return {
     siteName: s.site_name,
     trialDays: Math.max(1, Number.parseInt(s.trial_days, 10) || 3),
@@ -52,17 +50,17 @@ export function getPublicSettings(): PublicSettings {
   };
 }
 
-export function updateSettings(partial: Partial<AdminSettings>): AdminSettings {
-  const db = getDb();
+export async function updateSettings(partial: Partial<AdminSettings>): Promise<AdminSettings> {
   const nowIso = new Date().toISOString();
-  const stmt = db.prepare(
-    `INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  );
-
   for (const key of SETTING_KEYS) {
     if (partial[key] !== undefined) {
-      stmt.run(key, String(partial[key]).trim(), nowIso);
+      await dbRun(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+        key,
+        String(partial[key]).trim(),
+        nowIso
+      );
     }
   }
   return getAllSettings();

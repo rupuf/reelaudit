@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbGet, dbRun } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -14,10 +14,10 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const db = getDb();
-  const row = db
-    .prepare("SELECT user_id, report_json FROM audits WHERE id = ?")
-    .get(id) as { user_id: string; report_json: string } | undefined;
+  const row = await dbGet<{ user_id: string; report_json: string }>(
+    "SELECT user_id, report_json FROM audits WHERE id = ?",
+    id
+  );
 
   if (!row) {
     return NextResponse.json({ error: "Audit not found" }, { status: 404 });
@@ -39,10 +39,10 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const db = getDb();
-  const row = db
-    .prepare("SELECT user_id FROM audits WHERE id = ?")
-    .get(id) as { user_id: string } | undefined;
+  const row = await dbGet<{ user_id: string }>(
+    "SELECT user_id FROM audits WHERE id = ?",
+    id
+  );
 
   if (!row) {
     return NextResponse.json({ error: "Audit not found" }, { status: 404 });
@@ -51,6 +51,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  db.prepare("DELETE FROM audits WHERE id = ?").run(id);
+  await dbRun("DELETE FROM audits WHERE id = ?", id);
   return NextResponse.json({ ok: true });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { computeAccessState, getSessionUser, toUserPublic } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { dbAll, dbGet, dbRun } from "@/lib/db";
 import { getPublicSettings } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -11,11 +11,10 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
-  const db = getDb();
-  const pub = getPublicSettings();
-  const rows = db
-    .prepare("SELECT * FROM users ORDER BY created_at DESC")
-    .all() as unknown as Array<Parameters<typeof toUserPublic>[0]>;
+  const pub = await getPublicSettings();
+  const rows = await dbAll<Parameters<typeof toUserPublic>[0]>(
+    "SELECT * FROM users ORDER BY created_at DESC"
+  );
 
   const users = rows.map((r) => {
     const u = toUserPublic(r);
@@ -40,45 +39,61 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "userId and action required." }, { status: 400 });
     }
 
-    const db = getDb();
-    const target = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as
-      | Parameters<typeof toUserPublic>[0]
-      | undefined;
+    const target = await dbGet<Parameters<typeof toUserPublic>[0]>(
+      "SELECT * FROM users WHERE id = ?",
+      userId
+    );
     if (!target) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
 
-    const pub = getPublicSettings();
+    const pub = await getPublicSettings();
 
     if (action === "grant_pro_30d") {
       const exp = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
-      db.prepare("UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?").run(exp, userId);
+      await dbRun(
+        "UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?",
+        exp,
+        userId
+      );
     } else if (action === "reset_trial_3d") {
       const now = new Date();
       const end = new Date(now.getTime() + pub.trialDays * 86400 * 1000).toISOString();
-      db.prepare(
-        "UPDATE users SET subscription_status = 'trial', subscription_expires_at = NULL, trial_starts_at = ?, trial_ends_at = ?, audits_count = 0 WHERE id = ?"
-      ).run(now.toISOString(), end, userId);
+      await dbRun(
+        "UPDATE users SET subscription_status = 'trial', subscription_expires_at = NULL, trial_starts_at = ?, trial_ends_at = ?, audits_count = 0 WHERE id = ?",
+        now.toISOString(),
+        end,
+        userId
+      );
     } else if (action === "expire_sub") {
       const past = new Date(Date.now() - 3600 * 1000).toISOString();
-      db.prepare("UPDATE users SET subscription_status = 'expired', subscription_expires_at = ?, trial_ends_at = ? WHERE id = ?").run(past, past, userId);
+      await dbRun(
+        "UPDATE users SET subscription_status = 'expired', subscription_expires_at = ?, trial_ends_at = ? WHERE id = ?",
+        past,
+        past,
+        userId
+      );
     } else if (action === "toggle_admin") {
       if (userId === admin.id) {
         return NextResponse.json({ error: "Cannot demote yourself." }, { status: 400 });
       }
       const nextRole = target.role === "admin" ? "user" : "admin";
-      db.prepare("UPDATE users SET role = ? WHERE id = ?").run(nextRole, userId);
+      await dbRun("UPDATE users SET role = ? WHERE id = ?", nextRole, userId);
     } else if (action === "delete_user") {
       if (userId === admin.id) {
         return NextResponse.json({ error: "Cannot delete current admin account." }, { status: 400 });
       }
-      db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+      await dbRun("DELETE FROM users WHERE id = ?", userId);
       return NextResponse.json({ ok: true, deleted: true });
     } else {
       return NextResponse.json({ error: "Unknown admin action." }, { status: 400 });
     }
 
-    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as Parameters<typeof toUserPublic>[0];
+    const updated = await dbGet<Parameters<typeof toUserPublic>[0]>(
+      "SELECT * FROM users WHERE id = ?",
+      userId
+    );
+    if (!updated) throw new Error("User not found.");
     const u = toUserPublic(updated);
     return NextResponse.json({ ok: true, user: { ...u, access: computeAccessState(u, pub) } });
   } catch (err) {

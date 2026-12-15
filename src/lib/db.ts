@@ -1,26 +1,92 @@
 import path from "path";
 import fs from "fs";
-import { DatabaseSync } from "node:sqlite";
+import { createRequire } from "module";
+import type { Pool as PgPool } from "pg";
 import { generateId, hashPassword } from "./crypto";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "reelaudit.db");
 
+type SqliteDb = {
+  exec: (sql: string) => void;
+  prepare: (sql: string) => {
+    get: (...params: unknown[]) => unknown;
+    all: (...params: unknown[]) => unknown[];
+    run: (...params: unknown[]) => unknown;
+  };
+};
+
 declare global {
-  var __reelAuditDb: DatabaseSync | undefined;
+  var __reelAuditPgPool: PgPool | undefined;
+  var __reelAuditSqlite: SqliteDb | undefined;
+  var __reelAuditInitPromise: Promise<void> | undefined;
 }
 
-function initDatabase(): DatabaseSync {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+const usePostgres = Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim());
+
+function toPgParams(sql: string): string {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+
+function getPgPool(): PgPool {
+  if (!globalThis.__reelAuditPgPool) {
+    const req = createRequire(import.meta.url);
+    const { Pool } = req("pg") as { Pool: new (opts: Record<string, unknown>) => PgPool };
+    globalThis.__reelAuditPgPool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.DATABASE_URL?.includes("localhost")
+        ? false
+        : { rejectUnauthorized: false },
+      max: 10,
+    });
   }
+  return globalThis.__reelAuditPgPool;
+}
 
-  const db = new DatabaseSync(DB_PATH);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
+function getSqliteDb(): SqliteDb {
+  if (!globalThis.__reelAuditSqlite) {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const req = createRequire(import.meta.url);
+    const { DatabaseSync } = req("node:sqlite") as {
+      DatabaseSync: new (p: string) => SqliteDb;
+    };
+    const db = new DatabaseSync(DB_PATH);
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+    globalThis.__reelAuditSqlite = db;
+  }
+  return globalThis.__reelAuditSqlite;
+}
 
-    CREATE TABLE IF NOT EXISTS users (
+async function rawRun(sql: string, params: unknown[] = []): Promise<void> {
+  if (usePostgres) {
+    await getPgPool().query(toPgParams(sql), params);
+  } else {
+    getSqliteDb().prepare(sql).run(...params);
+  }
+}
+
+async function rawGet<T>(sql: string, params: unknown[] = []): Promise<T | undefined> {
+  if (usePostgres) {
+    const res = await getPgPool().query(toPgParams(sql), params);
+    return res.rows[0] as T | undefined;
+  }
+  return getSqliteDb().prepare(sql).get(...params) as T | undefined;
+}
+
+async function rawAll<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  if (usePostgres) {
+    const res = await getPgPool().query(toPgParams(sql), params);
+    return res.rows as T[];
+  }
+  return getSqliteDb().prepare(sql).all(...params) as T[];
+}
+
+async function runSchemaAndSeeds(): Promise<void> {
+  const schemaStatements = [
+    `CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
@@ -32,25 +98,21 @@ function initDatabase(): DatabaseSync {
       subscription_expires_at TEXT,
       audits_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS sessions (
+    )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS app_settings (
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS app_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS audits (
+    )`,
+    `CREATE TABLE IF NOT EXISTS audits (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       file_name TEXT NOT NULL,
       platform TEXT NOT NULL,
       niche TEXT NOT NULL,
@@ -62,13 +124,11 @@ function initDatabase(): DatabaseSync {
       av_score INTEGER NOT NULL,
       verdict TEXT NOT NULL,
       report_json TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS payments (
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS payments (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       user_email TEXT NOT NULL,
       amount_inr INTEGER NOT NULL,
       currency TEXT NOT NULL DEFAULT 'INR',
@@ -78,14 +138,15 @@ function initDatabase(): DatabaseSync {
       razorpay_payment_id TEXT,
       razorpay_signature TEXT,
       plan_name TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-  `);
+      created_at TEXT NOT NULL
+    )`,
+  ];
+
+  for (const stmt of schemaStatements) {
+    await rawRun(stmt);
+  }
 
   const nowIso = new Date().toISOString();
-
-  // Seed default SaaS settings
   const defaults: Array<[string, string]> = [
     ["site_name", "ReelAudit"],
     ["trial_days", "3"],
@@ -102,42 +163,59 @@ function initDatabase(): DatabaseSync {
     ["support_email", "support@reelaudit.ai"],
   ];
 
-  const insertSetting = db.prepare(
-    "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)"
-  );
   for (const [k, v] of defaults) {
-    insertSetting.run(k, v, nowIso);
-  }
-
-  // Seed default Admin user if none exists
-  const adminCount = db
-    .prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'")
-    .get() as { cnt: number };
-
-  if (!adminCount || adminCount.cnt === 0) {
-    const adminId = generateId("usr");
-    const farFuture = new Date(Date.now() + 3650 * 86400 * 1000).toISOString();
-    db.prepare(
-      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_expires_at, audits_count, created_at)
-       VALUES (?, ?, ?, ?, 'admin', ?, ?, 'active', ?, 0, ?)`
-    ).run(
-      adminId,
-      "ReelAudit Admin",
-      "admin@reelaudit.ai",
-      hashPassword("Admin@1234"),
-      nowIso,
-      farFuture,
-      farFuture,
-      nowIso
+    await rawRun(
+      `INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
+      [k, v, nowIso]
     );
   }
 
-  return db;
+  const adminRow = await rawGet<{ cnt: number | string }>(
+    "SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'"
+  );
+  const cnt = Number(adminRow?.cnt || 0);
+  if (cnt === 0) {
+    const adminId = generateId("usr");
+    const farFuture = new Date(Date.now() + 3650 * 86400 * 1000).toISOString();
+    await rawRun(
+      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_expires_at, audits_count, created_at)
+       VALUES (?, ?, ?, ?, 'admin', ?, ?, 'active', ?, 0, ?)
+       ON CONFLICT (email) DO NOTHING`,
+      [
+        adminId,
+        "ReelAudit Admin",
+        "admin@reelaudit.ai",
+        hashPassword("Admin@1234"),
+        nowIso,
+        farFuture,
+        farFuture,
+        nowIso,
+      ]
+    );
+  }
 }
 
-export function getDb(): DatabaseSync {
-  if (!globalThis.__reelAuditDb) {
-    globalThis.__reelAuditDb = initDatabase();
+export async function ensureDbReady(): Promise<void> {
+  if (!globalThis.__reelAuditInitPromise) {
+    globalThis.__reelAuditInitPromise = runSchemaAndSeeds().catch((err) => {
+      globalThis.__reelAuditInitPromise = undefined;
+      throw err;
+    });
   }
-  return globalThis.__reelAuditDb;
+  await globalThis.__reelAuditInitPromise;
+}
+
+export async function dbGet<T>(sql: string, ...params: unknown[]): Promise<T | undefined> {
+  await ensureDbReady();
+  return rawGet<T>(sql, params);
+}
+
+export async function dbAll<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+  await ensureDbReady();
+  return rawAll<T>(sql, params);
+}
+
+export async function dbRun(sql: string, ...params: unknown[]): Promise<void> {
+  await ensureDbReady();
+  await rawRun(sql, params);
 }

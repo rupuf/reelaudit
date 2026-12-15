@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const saved = getAllSettings();
+    const saved = await getAllSettings();
     const keyId = String(body.razorpay_key_id ?? saved.razorpay_key_id).trim();
     const keySecret = String(body.razorpay_key_secret ?? saved.razorpay_key_secret).trim();
 
