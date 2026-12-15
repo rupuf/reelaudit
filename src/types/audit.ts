@@ -116,6 +116,8 @@ export interface AuditReport {
   telemetry: LocalTelemetry;
 }
 
+export type PlanTier = "none" | "starter" | "pro";
+
 export interface UserPublic {
   id: string;
   name: string;
@@ -123,7 +125,8 @@ export interface UserPublic {
   role: "user" | "admin";
   trialStartsAt: string;
   trialEndsAt: string;
-  subscriptionStatus: "trial" | "active" | "expired";
+  subscriptionStatus: "trial" | "active" | "expired" | "none";
+  subscriptionPlan: PlanTier;
   subscriptionExpiresAt: string | null;
   auditsCount: number;
   createdAt: string;
@@ -131,12 +134,16 @@ export interface UserPublic {
 
 export interface AccessState {
   hasAccess: boolean;
-  status: "admin" | "pro" | "trial" | "expired";
+  hasProFeatures: boolean;
+  plan: PlanTier | "admin";
+  status: "admin" | "pro" | "starter" | "expired";
   daysLeft: number;
   hoursLeft: number;
   auditsUsed: number;
   trialLimit: number;
   trialLimitReached: boolean;
+  starterPrice: number;
+  proPrice: number;
   monthlyPrice: number;
   trialDays: number;
   reason?: string;
@@ -145,6 +152,8 @@ export interface AccessState {
 export interface PublicSettings {
   siteName: string;
   trialDays: number;
+  starterPriceInr: number;
+  proPriceInr: number;
   monthlyPriceInr: number;
   trialAuditLimit: number;
   razorpayConfigured: boolean;
@@ -158,6 +167,7 @@ export interface AdminSettings {
   site_name: string;
   trial_days: string;
   monthly_price_inr: string;
+  pro_price_inr: string;
   trial_audit_limit: string;
   razorpay_key_id: string;
   razorpay_key_secret: string;

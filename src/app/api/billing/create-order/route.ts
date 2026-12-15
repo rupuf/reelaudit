@@ -6,16 +6,24 @@ import { generateId } from "@/lib/crypto";
 
 export const runtime = "nodejs";
 
-export async function POST() {
+export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   }
 
+  const body = await req.json().catch(() => ({}));
+  const requestedPlan = body?.plan === "pro" ? "pro" : "starter";
+
   const settings = await getAllSettings();
-  const amountInr = Math.max(1, Number.parseInt(settings.monthly_price_inr, 10) || 299);
+  const starterInr = Math.max(1, Number.parseInt(settings.monthly_price_inr, 10) || 299);
+  const proInr = Math.max(starterInr, Number.parseInt(settings.pro_price_inr, 10) || 499);
+  const amountInr = requestedPlan === "pro" ? proInr : starterInr;
   const amountPaise = amountInr * 100;
-  const planName = `${settings.site_name} Pro Monthly`;
+  const planName =
+    requestedPlan === "pro"
+      ? `${settings.site_name} Pro (₹${proInr}/mo)`
+      : `${settings.site_name} Starter (₹${starterInr}/mo)`;
   const keyId = settings.razorpay_key_id.trim();
   const keySecret = settings.razorpay_key_secret.trim();
   const nowIso = new Date().toISOString();
@@ -81,6 +89,7 @@ export async function POST() {
         amount: amountPaise,
         amountInr,
         currency: "INR",
+        planTier: requestedPlan,
         planName,
         user: { name: user.name, email: user.email },
       });
@@ -112,6 +121,7 @@ export async function POST() {
     amount: amountPaise,
     amountInr,
     currency: "INR",
+    planTier: requestedPlan,
     planName,
     user: { name: user.name, email: user.email },
   });

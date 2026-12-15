@@ -20,13 +20,15 @@ interface AuthContextValue {
 
 const DEFAULT_PUBLIC: PublicSettings = {
   siteName: "ReelAudit",
-  trialDays: 3,
+  trialDays: 0,
+  starterPriceInr: 299,
+  proPriceInr: 499,
   monthlyPriceInr: 299,
-  trialAuditLimit: 5,
+  trialAuditLimit: 0,
   razorpayConfigured: false,
   razorpayMode: "test",
   geminiConfigured: false,
-  announcementBanner: "Start your 3-Day Free Trial today — then just ₹299/month!",
+  announcementBanner: "Starter Plan ₹299/mo & Pro Plan ₹499/mo — Unlock full creator retention & viral SEO tools today.",
   supportEmail: "support@reelaudit.ai",
 };
 

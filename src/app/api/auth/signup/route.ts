@@ -33,18 +33,17 @@ export async function POST(req: NextRequest) {
 
     const pub = await getPublicSettings();
     const now = new Date();
-    const trialEnds = new Date(now.getTime() + pub.trialDays * 86400 * 1000);
     const id = generateId("usr");
 
     await dbRun(
-      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_expires_at, audits_count, created_at)
-       VALUES (?, ?, ?, ?, 'user', ?, ?, 'trial', NULL, 0, ?)`,
+      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_plan, subscription_expires_at, audits_count, created_at)
+       VALUES (?, ?, ?, ?, 'user', ?, ?, 'none', 'none', NULL, 0, ?)`,
       id,
       name,
       email,
       hashPassword(password),
       now.toISOString(),
-      trialEnds.toISOString(),
+      now.toISOString(),
       now.toISOString()
     );
 

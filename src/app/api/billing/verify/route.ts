@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing order ID." }, { status: 400 });
     }
 
-    const payRow = await dbGet<{ id: string; mode: string; status: string }>(
+    const payRow = await dbGet<{ id: string; mode: string; status: string; plan_name: string }>(
       "SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?",
       orderId,
       user.id
@@ -84,8 +84,10 @@ export async function POST(req: NextRequest) {
         : Date.now();
     const nextExpiry = new Date(baseMs + 30 * 86400 * 1000).toISOString();
 
+    const nextPlan = payRow.plan_name.toLowerCase().includes("pro (") ? "pro" : "starter";
     await dbRun(
-      `UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?`,
+      `UPDATE users SET subscription_status = 'active', subscription_plan = ?, subscription_expires_at = ? WHERE id = ?`,
+      nextPlan,
       nextExpiry,
       user.id
     );

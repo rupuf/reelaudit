@@ -18,6 +18,7 @@ export async function GET() {
 
   let activeTrials = 0;
   let activePros = 0;
+  let activeStarters = 0;
   let expiredUsers = 0;
 
   for (const row of userRows) {
@@ -25,7 +26,7 @@ export async function GET() {
     if (pubUser.role === "admin") continue;
     const acc = computeAccessState(pubUser, pub);
     if (acc.status === "pro") activePros += 1;
-    else if (acc.status === "trial") activeTrials += 1;
+    else if (acc.status === "starter") activeStarters += 1;
     else expiredUsers += 1;
   }
 
@@ -66,6 +67,7 @@ export async function GET() {
     kpis: {
       totalUsers: userRows.length,
       activeTrials,
+      activeStarters,
       activePros,
       expiredUsers,
       totalRevenueInr: Number(paidAgg?.rev || 0),

@@ -26,8 +26,8 @@ import BrandMark from "@/components/BrandMark";
 
 const FAQS = [
   {
-    q: "How does the 3-Day Free Trial work?",
-    a: "Sign up in 15 seconds with zero card required. Get full post-production studio access for 3 days to audit your Reels, Shorts & YouTube videos. After 3 days, upgrade seamlessly with UPI, Cards, or NetBanking for ₹299/month.",
+    q: "What is included in Starter (₹299/mo) vs Pro (₹499/mo)?",
+    a: "Starter gives you full video retention & hook audits (up to 2 GB files), audio & frame telemetry, 9:16 Safe-Zone HUD, and timestamped cut plans. Pro (₹499/mo) unlocks extra growth features: 1-Click Viral Title/Description/Tags Generator, 3 AI-Rewritten Hinglish/English Hooks, and Client PDF Export.",
   },
   {
     q: "Does ReelAudit actually inspect my video & audio tracks?",
@@ -119,7 +119,7 @@ export default function LandingPage() {
                   <span>
                     {user
                       ? "Open Studio Workbench"
-                      : `Start ${publicSettings.trialDays}-Day Free Trial — ₹0`}
+                      : `Get Started — ₹${publicSettings.starterPriceInr}/mo`}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -127,18 +127,18 @@ export default function LandingPage() {
                   href="/pricing"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#0D0D10] px-5 py-3.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#F5F5F2] transition hover:border-white/30 hover:bg-white/[0.06]"
                 >
-                  <span>Pricing · ₹{publicSettings.monthlyPriceInr}/mo</span>
+                  <span>Pro Plan · ₹{publicSettings.proPriceInr}/mo</span>
                 </Link>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-[11px] text-[#8A8A93]">
                 <span className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  {publicSettings.trialDays} DAYS FREE ACCESS
+                  UP TO 2 GB VIDEO UPLOADS
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  NO CARD TO START
+                  INSTANT ACTIVATION
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -490,12 +490,11 @@ export default function LandingPage() {
               03 / MEMBERSHIP
             </span>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#F5F5F2] sm:text-5xl">
-              Try free for {publicSettings.trialDays} days.{" "}
-              <span className="font-serif font-normal italic">Stay for ₹{publicSettings.monthlyPriceInr}/mo.</span>
+              Starter ₹{publicSettings.starterPriceInr}/mo.{" "}
+              <span className="font-serif font-normal italic">Pro ₹{publicSettings.proPriceInr}/mo.</span>
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[#8A8A93]">
-              Start auditing with zero card upfront. Upgrade with UPI, Cards, or NetBanking only if
-              your retention improves.
+              Instant activation with UPI, Cards, or NetBanking. Upgrade to Pro for extra AI viral titles, descriptions &amp; PDF exports.
             </p>
           </div>
         </BlurFade>
@@ -505,23 +504,25 @@ export default function LandingPage() {
             <div className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0D0D10] p-7">
               <div>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-[#8A8A93]">
-                  STARTER TRIAL
+                  STARTER PLAN
                 </span>
                 <h3 className="mt-2 text-xl font-bold text-[#F5F5F2]">
-                  {publicSettings.trialDays}-Day Free Access
+                  {publicSettings.siteName} Starter
                 </h3>
                 <div className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-mono text-4xl font-bold text-[#F5F5F2]">₹0</span>
+                  <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
+                    ₹{publicSettings.starterPriceInr}
+                  </span>
                   <span className="font-mono text-xs text-[#8A8A93]">
-                    / {publicSettings.trialDays} days
+                    / month
                   </span>
                 </div>
                 <ul className="mt-6 space-y-2.5 text-xs text-[#B4B4BC]">
                   {[
-                    `Up to ${publicSettings.trialAuditLimit} full studio audits`,
+                    "Full Video Hook & Retention Audits (Up to 2 GB)",
                     "Audio Dead-Air & Scene-Cut Telemetry",
-                    "9:16 Safe-Zone HUD Overlay",
-                    "No credit card required to sign up",
+                    "9:16 Safe-Zone HUD Overlay & Cut Plan",
+                    "Cloud Audit History Dashboard",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-2">
                       <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -532,10 +533,10 @@ export default function LandingPage() {
               </div>
 
               <Link
-                href={user ? "/studio" : "/signup"}
+                href={user ? "/billing" : "/signup"}
                 className="mt-7 block w-full rounded-xl border border-white/15 bg-white/[0.05] py-3 text-center text-xs font-bold text-[#F5F5F2] transition hover:bg-white/[0.1]"
               >
-                {user ? "Open Studio" : `Start ${publicSettings.trialDays}-Day Free Trial`}
+                {user ? `Get Starter — ₹${publicSettings.starterPriceInr}/mo` : `Subscribe Starter — ₹${publicSettings.starterPriceInr}/mo`}
               </Link>
             </div>
           </BlurFade>
@@ -545,10 +546,10 @@ export default function LandingPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5A1F]">
-                    CREATOR PRO
+                    PRO PLAN
                   </span>
                   <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                    MOST POPULAR
+                    EXTRA FEATURES
                   </span>
                 </div>
                 <h3 className="mt-2 text-xl font-bold text-[#F5F5F2]">
@@ -556,16 +557,16 @@ export default function LandingPage() {
                 </h3>
                 <div className="mt-3 flex items-baseline gap-1.5">
                   <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
-                    ₹{publicSettings.monthlyPriceInr}
+                    ₹{publicSettings.proPriceInr}
                   </span>
                   <span className="font-mono text-xs text-[#8A8A93]">/ month</span>
                 </div>
                 <ul className="mt-6 space-y-2.5 text-xs text-[#D4D4DC]">
                   {[
-                    "Unlimited Reels, Shorts & YouTube Audits",
-                    "AI Spoken Hook & Hinglish Rewrites",
-                    "Timestamped Cut Plan + Client PDF Reports",
-                    "Saved Cloud History & Instant UPI Checkout",
+                    "Everything in Starter (Unlimited Audits up to 2 GB)",
+                    "1-Click Viral Title, Description & SEO Tags Generator",
+                    "3 AI-Rewritten Spoken Hooks (Hinglish & English)",
+                    "1-Click Export Print/PDF Client Reports",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-2">
                       <Check className="h-3.5 w-3.5 shrink-0 text-[#FF5A1F]" />
@@ -580,8 +581,8 @@ export default function LandingPage() {
                 className="mt-7 block w-full rounded-xl bg-[#F5F5F2] py-3 text-center text-xs font-bold text-[#060607] transition hover:bg-white"
               >
                 {user
-                  ? `Upgrade to Pro (₹${publicSettings.monthlyPriceInr}/mo)`
-                  : `Start ${publicSettings.trialDays}-Day Free Trial →`}
+                  ? `Upgrade Pro — ₹${publicSettings.proPriceInr}/mo`
+                  : `Get Pro — ₹${publicSettings.proPriceInr}/mo →`}
               </Link>
             </div>
           </BlurFade>

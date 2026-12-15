@@ -12,15 +12,15 @@ export async function POST(req: NextRequest) {
 
   const pub = await getPublicSettings();
   const access = computeAccessState(user, pub);
-  if (!access.hasAccess) {
+  if (!access.hasAccess || !access.hasProFeatures) {
     return NextResponse.json(
       {
-        error:
-          access.reason ||
-          `Your ${pub.trialDays}-day free trial has ended. Upgrade to Pro for ₹${pub.monthlyPriceInr}/month.`,
-        code: "SUBSCRIPTION_REQUIRED",
+        error: !access.hasAccess
+          ? access.reason || "Active subscription required."
+          : `Viral Title, Description & Tags Generator is included in Pro (₹${pub.proPriceInr}/mo). Upgrade to unlock!`,
+        code: !access.hasAccess ? "SUBSCRIPTION_REQUIRED" : "PRO_REQUIRED",
       },
-      { status: 402 }
+      { status: !access.hasAccess ? 402 : 403 }
     );
   }
 

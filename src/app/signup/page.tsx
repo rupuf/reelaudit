@@ -49,17 +49,15 @@ export default function SignupPage() {
         </Link>
 
         <div className="space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-            {publicSettings.trialDays}-Day Free Trial • ₹0 Today
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#FFB399]">
+            Starter ₹{publicSettings.starterPriceInr}/mo · Pro ₹{publicSettings.proPriceInr}/mo
           </div>
           <h1 className="text-3xl font-bold leading-tight tracking-tight text-[#F5F5F2] sm:text-4xl">
             Turn raw cuts into{" "}
             <span className="font-serif font-normal italic">high-retention</span> Reels.
           </h1>
           <p className="text-sm leading-relaxed text-[#8A8A93]">
-            Create your creator account in 15 seconds. Audit your videos free for{" "}
-            {publicSettings.trialDays} days — then continue for ₹
-            {publicSettings.monthlyPriceInr}/month with UPI, Cards, or NetBanking.
+            Create your creator account in 15 seconds and pick Starter (₹{publicSettings.starterPriceInr}/mo) or Pro (₹{publicSettings.proPriceInr}/mo) with instant UPI, Cards, or NetBanking activation.
           </p>
           <ul className="space-y-3 text-sm text-[#D4D4DC]">
             {[
@@ -86,10 +84,10 @@ export default function SignupPage() {
         <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0D0D10] p-7 shadow-2xl">
           <div className="mb-6">
             <h2 className="text-2xl font-bold tracking-tight text-[#F5F5F2]">
-              Start Your {publicSettings.trialDays}-Day Free Trial
+              Create Your {publicSettings.siteName} Account
             </h2>
             <p className="mt-1 text-xs text-[#8A8A93]">
-              No card required today. ₹{publicSettings.monthlyPriceInr}/mo after trial ends.
+              Plans start at ₹{publicSettings.starterPriceInr}/mo (Starter) &amp; ₹{publicSettings.proPriceInr}/mo (Pro).
             </p>
           </div>
 
@@ -156,7 +154,7 @@ export default function SignupPage() {
               <span>
                 {busy
                   ? "Creating Account..."
-                  : `Create Free Account (${publicSettings.trialDays}-Day Trial)`}
+                  : `Create Account & Choose Plan`}
               </span>
             </button>
           </form>

@@ -49,26 +49,31 @@ export async function PATCH(req: NextRequest) {
 
     const pub = await getPublicSettings();
 
-    if (action === "grant_pro_30d") {
+    if (action === "grant_starter_30d") {
       const exp = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
       await dbRun(
-        "UPDATE users SET subscription_status = 'active', subscription_expires_at = ? WHERE id = ?",
+        "UPDATE users SET subscription_status = 'active', subscription_plan = 'starter', subscription_expires_at = ? WHERE id = ?",
+        exp,
+        userId
+      );
+    } else if (action === "grant_pro_30d") {
+      const exp = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
+      await dbRun(
+        "UPDATE users SET subscription_status = 'active', subscription_plan = 'pro', subscription_expires_at = ? WHERE id = ?",
         exp,
         userId
       );
     } else if (action === "reset_trial_3d") {
-      const now = new Date();
-      const end = new Date(now.getTime() + pub.trialDays * 86400 * 1000).toISOString();
+      const exp = new Date(Date.now() + 30 * 86400 * 1000).toISOString();
       await dbRun(
-        "UPDATE users SET subscription_status = 'trial', subscription_expires_at = NULL, trial_starts_at = ?, trial_ends_at = ?, audits_count = 0 WHERE id = ?",
-        now.toISOString(),
-        end,
+        "UPDATE users SET subscription_status = 'active', subscription_plan = 'starter', subscription_expires_at = ? WHERE id = ?",
+        exp,
         userId
       );
     } else if (action === "expire_sub") {
       const past = new Date(Date.now() - 3600 * 1000).toISOString();
       await dbRun(
-        "UPDATE users SET subscription_status = 'expired', subscription_expires_at = ?, trial_ends_at = ? WHERE id = ?",
+        "UPDATE users SET subscription_status = 'expired', subscription_plan = 'none', subscription_expires_at = ?, trial_ends_at = ? WHERE id = ?",
         past,
         past,
         userId

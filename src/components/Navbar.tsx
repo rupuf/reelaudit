@@ -45,10 +45,10 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
           <span>{publicSettings.announcementBanner}</span>
           {!user && (
             <Link
-              href="/signup"
+              href="/pricing"
               className="ml-2.5 font-semibold text-[#F5F5F2] underline decoration-[#FF5A1F]/70 underline-offset-4 hover:text-white"
             >
-              Start Free Trial →
+              View Plans →
             </Link>
           )}
         </div>
@@ -157,7 +157,7 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
                     className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold sm:inline-flex ${
                       access.status === "admin" || access.status === "pro"
                         ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                        : access.status === "trial"
+                        : access.status === "starter"
                           ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
                           : "border-rose-500/35 bg-rose-500/10 text-rose-300"
                     }`}
@@ -168,9 +168,9 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
                         ? "ADMIN"
                         : access.status === "pro"
                           ? `PRO · ${access.daysLeft}D`
-                          : access.status === "trial"
-                            ? `TRIAL ${access.daysLeft}D (${access.auditsUsed}/${access.trialLimit})`
-                            : "EXPIRED"}
+                          : access.status === "starter"
+                            ? `STARTER · ${access.daysLeft}D`
+                            : "UPGRADE"}
                     </span>
                   </Link>
                 )}
@@ -213,7 +213,7 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
                   href="/signup"
                   className="rounded-lg bg-[#F5F5F2] px-3.5 py-1.5 text-xs font-bold text-[#060607] transition hover:bg-white sm:text-sm"
                 >
-                  Start {publicSettings.trialDays}-Day Trial
+                  Get Started · ₹{publicSettings.starterPriceInr}
                 </Link>
               </>
             )}

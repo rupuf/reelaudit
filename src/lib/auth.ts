@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { dbGet, dbRun } from "./db";
 import { getPublicSettings } from "./settings";
-import { AccessState, PublicSettings, UserPublic } from "@/types/audit";
+import { AccessState, PlanTier, PublicSettings, UserPublic } from "@/types/audit";
 
 export const SESSION_COOKIE = "reelaudit_session";
 
@@ -15,12 +15,16 @@ interface DbUserRow {
   trial_starts_at: string;
   trial_ends_at: string;
   subscription_status: string;
+  subscription_plan?: string;
   subscription_expires_at: string | null;
   audits_count: number;
   created_at: string;
 }
 
 export function toUserPublic(row: DbUserRow): UserPublic {
+  const rawPlan = row.subscription_plan;
+  const subscriptionPlan: PlanTier =
+    rawPlan === "pro" || rawPlan === "starter" ? rawPlan : "none";
   return {
     id: row.id,
     name: row.name,
@@ -31,11 +35,14 @@ export function toUserPublic(row: DbUserRow): UserPublic {
     subscriptionStatus:
       row.subscription_status === "active"
         ? "active"
-        : row.subscription_status === "expired"
-          ? "expired"
-          : "trial",
+        : row.subscription_status === "trial"
+          ? "trial"
+          : row.subscription_status === "none"
+            ? "none"
+            : "expired",
+    subscriptionPlan,
     subscriptionExpiresAt: row.subscription_expires_at,
-    auditsCount: row.audits_count,
+    auditsCount: Number(row.audits_count || 0),
     createdAt: row.created_at,
   };
 }
@@ -44,92 +51,84 @@ export function computeAccessState(
   user: UserPublic | null,
   pub: PublicSettings
 ): AccessState {
-
   if (!user) {
     return {
       hasAccess: false,
+      hasProFeatures: false,
+      plan: "none",
       status: "expired",
       daysLeft: 0,
       hoursLeft: 0,
       auditsUsed: 0,
-      trialLimit: pub.trialAuditLimit,
+      trialLimit: 0,
       trialLimitReached: false,
-      monthlyPrice: pub.monthlyPriceInr,
+      starterPrice: pub.starterPriceInr,
+      proPrice: pub.proPriceInr,
+      monthlyPrice: pub.starterPriceInr,
       trialDays: pub.trialDays,
-      reason: "Please log in to audit videos.",
+      reason: `Please log in and subscribe to Starter (₹${pub.starterPriceInr}/mo) or Pro (₹${pub.proPriceInr}/mo).`,
     };
   }
 
   if (user.role === "admin") {
     return {
       hasAccess: true,
+      hasProFeatures: true,
+      plan: "admin",
       status: "admin",
       daysLeft: 999,
       hoursLeft: 999 * 24,
       auditsUsed: user.auditsCount,
       trialLimit: 9999,
       trialLimitReached: false,
-      monthlyPrice: pub.monthlyPriceInr,
+      starterPrice: pub.starterPriceInr,
+      proPrice: pub.proPriceInr,
+      monthlyPrice: pub.starterPriceInr,
       trialDays: pub.trialDays,
     };
   }
 
   const now = Date.now();
 
-  // Check active paid subscription
   if (user.subscriptionStatus === "active" && user.subscriptionExpiresAt) {
     const expMs = new Date(user.subscriptionExpiresAt).getTime();
     if (expMs > now) {
       const hoursLeft = Math.max(1, Math.ceil((expMs - now) / (1000 * 3600)));
       const daysLeft = Math.max(1, Math.ceil(hoursLeft / 24));
+      const isPro = user.subscriptionPlan === "pro";
       return {
         hasAccess: true,
-        status: "pro",
+        hasProFeatures: isPro,
+        plan: isPro ? "pro" : "starter",
+        status: isPro ? "pro" : "starter",
         daysLeft,
         hoursLeft,
         auditsUsed: user.auditsCount,
         trialLimit: 9999,
         trialLimitReached: false,
-        monthlyPrice: pub.monthlyPriceInr,
+        starterPrice: pub.starterPriceInr,
+        proPrice: pub.proPriceInr,
+        monthlyPrice: isPro ? pub.proPriceInr : pub.starterPriceInr,
         trialDays: pub.trialDays,
       };
     }
   }
 
-  // Check 3-day free trial
-  const trialEndMs = new Date(user.trialEndsAt).getTime();
-  if (user.subscriptionStatus !== "expired" && trialEndMs > now) {
-    const hoursLeft = Math.max(1, Math.ceil((trialEndMs - now) / (1000 * 3600)));
-    const daysLeft = Math.max(1, Math.ceil(hoursLeft / 24));
-    const trialLimitReached = user.auditsCount >= pub.trialAuditLimit;
-
-    return {
-      hasAccess: !trialLimitReached,
-      status: trialLimitReached ? "expired" : "trial",
-      daysLeft,
-      hoursLeft,
-      auditsUsed: user.auditsCount,
-      trialLimit: pub.trialAuditLimit,
-      trialLimitReached,
-      monthlyPrice: pub.monthlyPriceInr,
-      trialDays: pub.trialDays,
-      reason: trialLimitReached
-        ? `Free trial limit (${pub.trialAuditLimit} audits) used. Upgrade to Pro for ₹${pub.monthlyPriceInr}/mo!`
-        : undefined,
-    };
-  }
-
   return {
     hasAccess: false,
+    hasProFeatures: false,
+    plan: "none",
     status: "expired",
     daysLeft: 0,
     hoursLeft: 0,
     auditsUsed: user.auditsCount,
-    trialLimit: pub.trialAuditLimit,
+    trialLimit: 0,
     trialLimitReached: false,
-    monthlyPrice: pub.monthlyPriceInr,
+    starterPrice: pub.starterPriceInr,
+    proPrice: pub.proPriceInr,
+    monthlyPrice: pub.starterPriceInr,
     trialDays: pub.trialDays,
-    reason: `Your ${pub.trialDays}-day free trial has ended. Upgrade to Pro for ₹${pub.monthlyPriceInr}/month to continue!`,
+    reason: `Active subscription required. Choose Starter (₹${pub.starterPriceInr}/mo) or Pro (₹${pub.proPriceInr}/mo) to unlock ReelAudit.`,
   };
 }
 

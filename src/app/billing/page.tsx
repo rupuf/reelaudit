@@ -49,7 +49,7 @@ export default function BillingPage() {
             Subscription &amp; Billing
           </h1>
           <p className="mt-1 text-xs text-[#8A8A93]">
-            Manage your {publicSettings.trialDays}-day free trial, ₹{publicSettings.monthlyPriceInr}/month Pro plan &amp; invoices.
+            Manage your Starter (₹{publicSettings.starterPriceInr}/mo) or Pro (₹{publicSettings.proPriceInr}/mo) subscription &amp; invoices.
           </p>
         </div>
 
@@ -65,7 +65,7 @@ export default function BillingPage() {
                   className={`rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase ${
                     access.status === "admin" || access.status === "pro"
                       ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                      : access.status === "trial"
+                      : access.status === "starter"
                         ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
                         : "border-rose-500/40 bg-rose-500/15 text-rose-300"
                   }`}
@@ -78,20 +78,20 @@ export default function BillingPage() {
                 {access.status === "admin"
                   ? "Enterprise Admin Account"
                   : access.status === "pro"
-                    ? `${publicSettings.siteName} Pro Monthly`
-                    : access.status === "trial"
-                      ? `${publicSettings.trialDays}-Day Free Trial Active`
-                      : "Trial Ended — Upgrade Required"}
+                    ? `${publicSettings.siteName} Pro Active`
+                    : access.status === "starter"
+                      ? `${publicSettings.siteName} Starter Active`
+                      : "No Active Subscription"}
               </h2>
 
               <p className="mt-2 text-xs leading-relaxed text-zinc-400">
                 {access.status === "pro"
-                  ? `Your Pro subscription is active with ${access.daysLeft} days (${access.hoursLeft} hours) remaining. Enjoy unlimited video audits & PDF reports.`
-                  : access.status === "trial"
-                    ? `You have ${access.daysLeft} days (${access.hoursLeft}h) left in your free trial. Used ${access.auditsUsed} of ${access.trialLimit} trial audits.`
+                  ? `Your Pro plan is active with ${access.daysLeft} days (${access.hoursLeft}h) remaining. Viral SEO Generator, 3 Hook Rewrites & PDF Export unlocked.`
+                  : access.status === "starter"
+                    ? `Your Starter plan is active (${access.daysLeft}d left). Upgrade to Pro (₹${publicSettings.proPriceInr}/mo) to unlock Viral Title/Description Generator & PDF Export.`
                     : access.status === "admin"
                       ? "Unlimited platform access enabled."
-                      : `Upgrade to Pro for ₹${publicSettings.monthlyPriceInr}/month to resume auditing videos.`}
+                      : `Subscribe to Starter (₹${publicSettings.starterPriceInr}/mo) or Pro (₹${publicSettings.proPriceInr}/mo) to start auditing videos.`}
               </p>
             </div>
 
@@ -117,17 +117,17 @@ export default function BillingPage() {
                 </span>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
-                <span className="font-mono text-3xl font-bold text-[#F5F5F2]">₹{publicSettings.monthlyPriceInr}</span>
-                <span className="font-mono text-xs text-[#8A8A93]">/ 30 days</span>
+                <span className="font-mono text-3xl font-bold text-[#F5F5F2]">₹{publicSettings.proPriceInr}</span>
+                <span className="font-mono text-xs text-[#8A8A93]">/ 30 days (Starter ₹{publicSettings.starterPriceInr})</span>
               </div>
               <ul className="mt-4 space-y-2 text-xs text-[#D4D4DC]">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Unlimited monthly video audits</span>
+                  <span>Unlimited monthly video audits (up to 2 GB)</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>AI Spoken Hook &amp; Hinglish Rewrites</span>
+                  <span>Viral Title, Description &amp; 3 Hook Rewrites</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -144,8 +144,8 @@ export default function BillingPage() {
               <CreditCard className="h-4 w-4" />
               <span>
                 {access.status === "pro"
-                  ? `Extend +30 Days (₹${publicSettings.monthlyPriceInr})`
-                  : `Activate Pro (₹${publicSettings.monthlyPriceInr}/mo)`}
+                  ? `Extend Pro +30 Days (₹${publicSettings.proPriceInr})`
+                  : `Choose Starter (₹${publicSettings.starterPriceInr}) or Pro (₹${publicSettings.proPriceInr})`}
               </span>
             </button>
           </div>

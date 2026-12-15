@@ -8,6 +8,7 @@ interface PaywallModalProps {
   open: boolean;
   onClose: () => void;
   onUpgraded?: () => void;
+  defaultPlan?: "starter" | "pro";
 }
 
 interface RazorpayWindow extends Window {
@@ -27,8 +28,14 @@ function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
-export default function PaywallModal({ open, onClose, onUpgraded }: PaywallModalProps) {
+export default function PaywallModal({
+  open,
+  onClose,
+  onUpgraded,
+  defaultPlan = "pro",
+}: PaywallModalProps) {
   const { publicSettings, refreshAuth } = useAuth();
+  const [selectedPlan, setSelectedPlan] = useState<"starter" | "pro">(defaultPlan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sandboxOrder, setSandboxOrder] = useState<{
@@ -39,11 +46,18 @@ export default function PaywallModal({ open, onClose, onUpgraded }: PaywallModal
 
   if (!open) return null;
 
+  const activePrice =
+    selectedPlan === "pro" ? publicSettings.proPriceInr : publicSettings.starterPriceInr;
+
   const startCheckout = async () => {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/billing/create-order", { method: "POST" });
+      const res = await fetch("/api/billing/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: selectedPlan }),
+      });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Unable to initiate payment checkout.");
@@ -189,11 +203,55 @@ export default function PaywallModal({ open, onClose, onUpgraded }: PaywallModal
           </div>
         ) : (
           <>
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#060607] p-4">
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              {[
+                {
+                  id: "starter" as const,
+                  name: "Starter",
+                  price: publicSettings.starterPriceInr,
+                  desc: "Video Hook & Retention Audit",
+                },
+                {
+                  id: "pro" as const,
+                  name: "Pro",
+                  price: publicSettings.proPriceInr,
+                  desc: "+ Viral Titles, Desc & PDF",
+                },
+              ].map((pl) => {
+                const active = selectedPlan === pl.id;
+                return (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => setSelectedPlan(pl.id)}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      active
+                        ? "border-[#FF5A1F] bg-[#FF5A1F]/15"
+                        : "border-white/[0.08] bg-[#060607] hover:border-white/20"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] font-bold uppercase text-[#F5F5F2]">
+                        {pl.name}
+                      </span>
+                      {pl.id === "pro" && (
+                        <span className="rounded bg-[#FF5A1F] px-1.5 py-0.5 font-mono text-[9px] font-bold text-black">
+                          EXTRA
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-bold text-white">₹{pl.price}/mo</div>
+                    <div className="mt-0.5 text-[10px] text-[#8A8A93]">{pl.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3.5 rounded-xl border border-white/[0.08] bg-[#060607] p-4">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="font-mono text-3xl font-bold text-[#F5F5F2]">
-                    ₹{publicSettings.monthlyPriceInr}
+                  <span className="font-mono text-2xl font-bold text-[#F5F5F2]">
+                    ₹{activePrice}
                   </span>
                   <span className="ml-1 font-mono text-xs text-[#8A8A93]">/ month</span>
                 </div>
@@ -201,15 +259,23 @@ export default function PaywallModal({ open, onClose, onUpgraded }: PaywallModal
                   Instant Activation
                 </span>
               </div>
-              <ul className="mt-4 space-y-2 text-xs text-[#B4B4BC]">
-                {[
-                  "Unlimited Reel, Shorts & YouTube AI Audits",
-                  "AI Spoken Hook & Hinglish Rewrites",
-                  "Predicted Retention Curve + Timestamped Cut Plan",
-                  "1-Click Export PDF Client Reports & Safe-Zone HUD",
-                ].map((item) => (
+              <ul className="mt-3 space-y-1.5 text-xs text-[#B4B4BC]">
+                {(selectedPlan === "pro"
+                  ? [
+                      "Unlimited Reel, Shorts & YouTube AI Audits (Up to 2 GB)",
+                      "3 AI-Rewritten Hinglish & English Viral Hooks",
+                      "1-Click Viral Title, Description & SEO Tags Generator",
+                      "1-Click Client PDF Reports + Safe-Zone HUD",
+                    ]
+                  : [
+                      "Full Reel, Shorts & YouTube Retention Audit (Up to 2 GB)",
+                      "0–3s Hook Diagnosis & Timestamped Cut Plan",
+                      "9:16 Safe-Zone HUD Overlay & Cloud History",
+                      "Upgrade to Pro anytime for Viral SEO & PDF Export",
+                    ]
+                ).map((item) => (
                   <li key={item} className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-[#FF5A1F]" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#FF5A1F]" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -235,8 +301,8 @@ export default function PaywallModal({ open, onClose, onUpgraded }: PaywallModal
               )}
               <span>
                 {publicSettings.razorpayConfigured
-                  ? `Pay ₹${publicSettings.monthlyPriceInr} Now (UPI / Card / NetBanking)`
-                  : `Upgrade ₹${publicSettings.monthlyPriceInr}/mo (Test Checkout)`}
+                  ? `Pay ₹${activePrice} Now (UPI / Card / NetBanking)`
+                  : `Activate ${selectedPlan === "pro" ? "Pro" : "Starter"} ₹${activePrice}/mo`}
               </span>
             </button>
 

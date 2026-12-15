@@ -45,6 +45,8 @@ interface AuditDashboardProps {
   currentTime: number;
   onTimeUpdate: (t: number) => void;
   onSeek: (t: number) => void;
+  hasProFeatures?: boolean;
+  onRequireUpgrade?: () => void;
   onReset: () => void;
 }
 
@@ -87,6 +89,8 @@ export default function AuditDashboard({
   currentTime,
   onTimeUpdate,
   onSeek,
+  hasProFeatures = true,
+  onRequireUpgrade,
   onReset,
 }: AuditDashboardProps) {
   const [tab, setTab] = useState<TabId>("overview");
@@ -185,11 +189,17 @@ export default function AuditDashboard({
 
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={() => {
+            if (!hasProFeatures && onRequireUpgrade) {
+              onRequireUpgrade();
+              return;
+            }
+            window.print();
+          }}
           className="no-print flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
         >
           <Printer className="h-4 w-4" />
-          <span>Export PDF Report</span>
+          <span>{hasProFeatures ? "Export PDF Report" : "Export PDF (Pro ₹499)"}</span>
         </button>
       </div>
 
@@ -742,7 +752,13 @@ export default function AuditDashboard({
                     <button
                       type="button"
                       disabled={seoLoading}
-                      onClick={handleGenerateViralSeo}
+                      onClick={() => {
+                        if (!hasProFeatures && onRequireUpgrade) {
+                          onRequireUpgrade();
+                          return;
+                        }
+                        handleGenerateViralSeo();
+                      }}
                       className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F2] py-2 text-xs font-bold text-[#060607] transition hover:bg-white disabled:opacity-50"
                     >
                       {seoLoading ? (
@@ -750,7 +766,13 @@ export default function AuditDashboard({
                       ) : (
                         <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" />
                       )}
-                      <span>{seoLoading ? "Generating..." : "Generate Viral Pack"}</span>
+                      <span>
+                        {seoLoading
+                          ? "Generating..."
+                          : hasProFeatures
+                            ? "Generate Viral Pack"
+                            : "Unlock Pro (₹499/mo)"}
+                      </span>
                     </button>
                   </div>
                 </div>

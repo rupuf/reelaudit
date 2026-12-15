@@ -94,7 +94,8 @@ async function runSchemaAndSeeds(): Promise<void> {
       role TEXT NOT NULL DEFAULT 'user',
       trial_starts_at TEXT NOT NULL,
       trial_ends_at TEXT NOT NULL,
-      subscription_status TEXT NOT NULL DEFAULT 'trial',
+      subscription_status TEXT NOT NULL DEFAULT 'none',
+      subscription_plan TEXT NOT NULL DEFAULT 'none',
       subscription_expires_at TEXT,
       audits_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
@@ -146,12 +147,20 @@ async function runSchemaAndSeeds(): Promise<void> {
     await rawRun(stmt);
   }
 
+  // Safe migration for existing SQLite / Supabase tables adding subscription_plan
+  try {
+    await rawRun(`ALTER TABLE users ADD COLUMN subscription_plan TEXT NOT NULL DEFAULT 'none'`);
+  } catch {
+    // Column already exists
+  }
+
   const nowIso = new Date().toISOString();
   const defaults: Array<[string, string]> = [
     ["site_name", "ReelAudit"],
-    ["trial_days", "3"],
+    ["trial_days", "0"],
     ["monthly_price_inr", "299"],
-    ["trial_audit_limit", "5"],
+    ["pro_price_inr", "499"],
+    ["trial_audit_limit", "0"],
     ["razorpay_key_id", ""],
     ["razorpay_key_secret", ""],
     ["razorpay_mode", "test"],
@@ -160,7 +169,7 @@ async function runSchemaAndSeeds(): Promise<void> {
     ["gemini_api_key", ""],
     [
       "announcement_banner",
-      "Launch Offer: Start your 3-Day Free Trial today — then just ₹299/month (UPI & Cards).",
+      "Starter Plan ₹299/mo & Pro Plan ₹499/mo — Unlock full creator retention & viral SEO tools today.",
     ],
     ["support_email", "support@reelaudit.ai"],
   ];
@@ -180,8 +189,8 @@ async function runSchemaAndSeeds(): Promise<void> {
     const adminId = generateId("usr");
     const farFuture = new Date(Date.now() + 3650 * 86400 * 1000).toISOString();
     await rawRun(
-      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_expires_at, audits_count, created_at)
-       VALUES (?, ?, ?, ?, 'admin', ?, ?, 'active', ?, 0, ?)
+      `INSERT INTO users (id, name, email, password_hash, role, trial_starts_at, trial_ends_at, subscription_status, subscription_plan, subscription_expires_at, audits_count, created_at)
+       VALUES (?, ?, ?, ?, 'admin', ?, ?, 'active', 'pro', ?, 0, ?)
        ON CONFLICT (email) DO NOTHING`,
       [
         adminId,

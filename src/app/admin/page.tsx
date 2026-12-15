@@ -43,6 +43,7 @@ interface OverviewResponse {
   kpis: {
     totalUsers: number;
     activeTrials: number;
+    activeStarters?: number;
     activePros: number;
     expiredUsers: number;
     totalRevenueInr: number;
@@ -277,9 +278,9 @@ export default function AdminPanelPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 { label: "Total Revenue", val: `₹${overview.kpis.totalRevenueInr}`, icon: IndianRupee, col: "text-emerald-400" },
-                { label: "Active Pro Users", val: overview.kpis.activePros, icon: Crown, col: "text-violet-400" },
-                { label: "Active 3-Day Trials", val: overview.kpis.activeTrials, icon: Users, col: "text-amber-400" },
-                { label: "Total Registered", val: overview.kpis.totalUsers, icon: ShieldCheck, col: "text-white" },
+                { label: "Pro (₹499) Users", val: overview.kpis.activePros, icon: Crown, col: "text-violet-400" },
+                { label: "Starter (₹299) Users", val: overview.kpis.activeStarters ?? 0, icon: Users, col: "text-amber-400" },
+                { label: "Total Signups", val: overview.kpis.totalUsers, icon: ShieldCheck, col: "text-white" },
                 { label: "Total Video Audits", val: overview.kpis.totalAudits, icon: Activity, col: "text-orange-400" },
               ].map(({ label, val, icon: Icon, col }) => (
                 <div key={label} className="rounded-2xl border border-zinc-800 bg-[#111116] p-4">
@@ -349,13 +350,20 @@ export default function AdminPanelPage() {
         {tab === "users" && (
           <div className="mt-6 rounded-2xl border border-zinc-800 bg-[#111116] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-bold text-white">User Subscriptions &amp; Trial Management</h2>
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Signed-Up Users &amp; Subscriptions ({users.length} Total)
+                </h2>
+                <p className="text-[11px] text-zinc-400">
+                  Har user ka unique User ID, email, signup date aur active plan (₹299 Starter / ₹499 Pro)
+                </p>
+              </div>
               <div className="relative w-64">
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                 <input
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name or email..."
+                  placeholder="Search ID, name or email..."
                   className="w-full rounded-xl border border-zinc-800 bg-[#09090B] py-1.5 pl-8 pr-3 text-xs text-white focus:border-violet-500 focus:outline-none"
                 />
               </div>
@@ -365,9 +373,10 @@ export default function AdminPanelPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-zinc-800 text-zinc-500">
-                    <th className="py-2 pr-3">User</th>
+                    <th className="py-2 pr-3">User ID</th>
+                    <th className="py-2 pr-3">User &amp; Signup</th>
                     <th className="py-2 pr-3">Role</th>
-                    <th className="py-2 pr-3">Access Status</th>
+                    <th className="py-2 pr-3">Plan Status</th>
                     <th className="py-2 pr-3">Audits</th>
                     <th className="py-2">Admin Controls</th>
                   </tr>
@@ -375,9 +384,15 @@ export default function AdminPanelPage() {
                 <tbody className="divide-y divide-zinc-800/70">
                   {filteredUsers.map((u) => (
                     <tr key={u.id}>
+                      <td className="py-3 pr-3 font-mono text-[11px] text-zinc-400">
+                        {u.id}
+                      </td>
                       <td className="py-3 pr-3">
                         <div className="font-semibold text-white">{u.name}</div>
                         <div className="text-[11px] text-zinc-400">{u.email}</div>
+                        <div className="text-[10px] text-zinc-500">
+                          Joined {new Date(u.createdAt).toLocaleDateString()}
+                        </div>
                       </td>
                       <td className="py-3 pr-3 uppercase text-[10px] font-bold text-zinc-300">
                         {u.role}
@@ -387,13 +402,13 @@ export default function AdminPanelPage() {
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                             u.access.status === "admin" || u.access.status === "pro"
                               ? "bg-emerald-500/15 text-emerald-300"
-                              : u.access.status === "trial"
+                              : u.access.status === "starter"
                                 ? "bg-amber-500/15 text-amber-300"
                                 : "bg-rose-500/15 text-rose-300"
                           }`}
                         >
-                          {u.access.status}{" "}
-                          {u.access.status === "trial" || u.access.status === "pro"
+                          {u.access.status === "expired" ? "UNPAID" : u.access.status}{" "}
+                          {u.access.status === "starter" || u.access.status === "pro"
                             ? `(${u.access.daysLeft}d)`
                             : ""}
                         </span>
@@ -403,17 +418,17 @@ export default function AdminPanelPage() {
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
+                            onClick={() => handleUserAction(u.id, "grant_starter_30d")}
+                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20"
+                          >
+                            +30d Starter
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleUserAction(u.id, "grant_pro_30d")}
                             className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20"
                           >
                             +30d Pro
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleUserAction(u.id, "reset_trial_3d")}
-                            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20"
-                          >
-                            Reset 3d Trial
                           </button>
                           <button
                             type="button"
@@ -539,22 +554,10 @@ export default function AdminPanelPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-zinc-300">
-                    Free Trial (Days)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={settings.trial_days}
-                    onChange={(e) => setSettings({ ...settings, trial_days: e.target.value })}
-                    className="w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm font-bold text-white focus:border-violet-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold text-zinc-300">
-                    Monthly Price (₹)
+                    Starter Plan Price (₹/mo)
                   </label>
                   <input
                     type="number"
@@ -566,13 +569,13 @@ export default function AdminPanelPage() {
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-zinc-300">
-                    Trial Audits Limit
+                    Pro Plan Price (₹/mo)
                   </label>
                   <input
                     type="number"
                     min={1}
-                    value={settings.trial_audit_limit}
-                    onChange={(e) => setSettings({ ...settings, trial_audit_limit: e.target.value })}
+                    value={settings.pro_price_inr}
+                    onChange={(e) => setSettings({ ...settings, pro_price_inr: e.target.value })}
                     className="w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm font-bold text-white focus:border-violet-500 focus:outline-none"
                   />
                 </div>

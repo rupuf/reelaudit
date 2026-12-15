@@ -206,6 +206,10 @@ function StudioWorkspace() {
   };
 
   const handleLoadDemo = async () => {
+    if (access && !access.hasAccess) {
+      setPaywallOpen(true);
+      return;
+    }
     setErrorMsg(null);
     if (videoUrl) {
       URL.revokeObjectURL(videoUrl);
@@ -227,31 +231,44 @@ function StudioWorkspace() {
     <div className="min-h-screen bg-[#060607] text-[#F5F5F2]">
       <Navbar onOpenApiKey={user.role === "admin" ? () => setModalOpen(true) : undefined} />
 
-      {/* Trial / Subscription Status Ribbon */}
-      {access && access.status !== "admin" && access.status !== "pro" && (
+      {/* Subscription Status Ribbon */}
+      {access && !access.hasAccess && (
         <div className="no-print border-b border-white/[0.08] bg-[#0D0D10]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6">
             <div className="flex items-center gap-2">
-              <Crown
-                className={`h-4 w-4 ${access.hasAccess ? "text-amber-400" : "text-rose-400"}`}
-              />
-              {access.hasAccess ? (
-                <span className="text-[#D4D4DC]">
-                  <strong>{access.daysLeft}d Trial Left</strong> ({access.hoursLeft}h remaining) •{" "}
-                  Used <strong>{access.auditsUsed}</strong> of {access.trialLimit} trial audits
-                </span>
-              ) : (
-                <span className="font-semibold text-rose-300">
-                  {access.reason || "Free trial ended. Upgrade to unlock unlimited monthly audits."}
-                </span>
-              )}
+              <Crown className="h-4 w-4 text-[#FF5A1F]" />
+              <span className="font-semibold text-rose-300">
+                {access.reason ||
+                  `Active subscription required: Starter ₹${publicSettings.starterPriceInr}/mo or Pro ₹${publicSettings.proPriceInr}/mo.`}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
               className="rounded-lg bg-[#F5F5F2] px-3 py-1 text-[11px] font-bold text-[#060607] transition hover:bg-white"
             >
-              Upgrade to Pro — ₹{publicSettings.monthlyPriceInr}/mo
+              Subscribe Now (₹{publicSettings.starterPriceInr} / ₹{publicSettings.proPriceInr})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {access && access.status === "starter" && (
+        <div className="no-print border-b border-white/[0.08] bg-[#0D0D10]">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6">
+            <div className="flex items-center gap-2 text-[#D4D4DC]">
+              <Crown className="h-4 w-4 text-amber-400" />
+              <span>
+                <strong>Starter Plan Active</strong> ({access.daysLeft}d left) • Upgrade to{" "}
+                <strong>Pro (₹{publicSettings.proPriceInr}/mo)</strong> for Viral Title/Description Generator, 3 Hook Rewrites &amp; PDF Export.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaywallOpen(true)}
+              className="rounded-lg bg-[#F5F5F2] px-3 py-1 text-[11px] font-bold text-[#060607] transition hover:bg-white"
+            >
+              Upgrade Pro — ₹{publicSettings.proPriceInr}/mo
             </button>
           </div>
         </div>
@@ -265,6 +282,8 @@ function StudioWorkspace() {
           currentTime={currentTime}
           onTimeUpdate={setCurrentTime}
           onSeek={handleSeek}
+          hasProFeatures={Boolean(access?.hasProFeatures)}
+          onRequireUpgrade={() => setPaywallOpen(true)}
           onReset={() => {
             setActiveReport(null);
             setCurrentTime(0);
