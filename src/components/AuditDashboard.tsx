@@ -11,12 +11,14 @@ import {
   Hash,
   Image as ImageIcon,
   Info,
+  Loader2,
   Play,
   Printer,
   Scissors,
   Sparkles,
   TrendingUp,
   Volume2,
+  Wand2,
   Zap,
 } from "lucide-react";
 import {
@@ -89,6 +91,48 @@ export default function AuditDashboard({
 }: AuditDashboardProps) {
   const [tab, setTab] = useState<TabId>("overview");
   const [sevFilter, setSevFilter] = useState<"all" | MistakeSeverity>("all");
+  const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>({});
+  const [seoAngle, setSeoAngle] = useState("Curiosity & FOMO");
+  const [seoLang, setSeoLang] = useState<"Hinglish" | "English">(report.language);
+  const [seoKeyword, setSeoKeyword] = useState(report.seo.ctaKeyword || "PDF");
+  const [seoLoading, setSeoLoading] = useState(false);
+  const [seoError, setSeoError] = useState<string | null>(null);
+  const [generatedSeo, setGeneratedSeo] = useState<{
+    titles: string[];
+    description: string;
+    tags: string[];
+  } | null>(null);
+
+  const handleGenerateViralSeo = async () => {
+    setSeoError(null);
+    setSeoLoading(true);
+    try {
+      const res = await fetch("/api/generate-seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: report.fileName,
+          platform: report.platform,
+          niche: report.niche,
+          language: seoLang,
+          angle: seoAngle,
+          ctaKeyword: seoKeyword,
+          summary: report.summary,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Generation failed.");
+      setGeneratedSeo({
+        titles: data.titles || [],
+        description: data.description || "",
+        tags: data.tags || [],
+      });
+    } catch (err) {
+      setSeoError(err instanceof Error ? err.message : "Failed to generate.");
+    } finally {
+      setSeoLoading(false);
+    }
+  };
 
   const filteredMistakes =
     sevFilter === "all"
@@ -361,6 +405,119 @@ export default function AuditDashboard({
                   </ul>
                 </div>
               </div>
+
+              {/* Post-Audit Action Checklist ("What To Do After Analysis") */}
+              <div className="print-card rounded-2xl border border-white/10 bg-[#0D0D10] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">
+                      Action Plan: Analyze Ke Baad Kya Karna Hai
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      Upload karne se pehle yeh 4 steps follow karein taaki retention aur views max ho sakein
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("seo")}
+                    className="no-print inline-flex items-center gap-1.5 rounded-lg bg-[#F5F5F2] px-3 py-1.5 text-xs font-bold text-[#060607] hover:bg-white"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-[#FF5A1F]" />
+                    <span>Create Viral Title &amp; Description</span>
+                  </button>
+                </div>
+
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                  {[
+                    {
+                      id: "s1",
+                      step: "1. Replace Weak 0–3s Hook",
+                      detail: report.hookRewrites[0]?.hookText
+                        ? `Use: "${report.hookRewrites[0].hookText.slice(0, 72)}..."`
+                        : "Cut slow intro & open directly with boldest claim.",
+                      targetTab: "hooks" as TabId,
+                      btn: "Open 3 Hooks",
+                    },
+                    {
+                      id: "s2",
+                      step: "2. Apply Cut Plan & Trim Dead Air",
+                      detail:
+                        report.mistakes[0]?.fix ||
+                        "Remove silent pauses >= 0.75s and add punch-in zooms every 3s.",
+                      targetTab: "mistakes" as TabId,
+                      btn: "Open Mistakes & Cuts",
+                    },
+                    {
+                      id: "s3",
+                      step: "3. Verify 9:16 Safe-Zone HUD",
+                      detail:
+                        "Player par IG Reels / YT Shorts overlay ON karke check karein ki captions cut na hon.",
+                      targetTab: "overview" as TabId,
+                      btn: "Check Player",
+                    },
+                    {
+                      id: "s4",
+                      step: "4. Copy Viral Title, Description & Tags",
+                      detail:
+                        "High-CTR title, DM CTA description aur niche tags generate karke upload screen me paste karein.",
+                      targetTab: "seo" as TabId,
+                      btn: "Generate SEO",
+                    },
+                  ].map((item) => {
+                    const done = Boolean(checkedActions[item.id]);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-start justify-between gap-3 rounded-xl border p-3 transition ${
+                          done
+                            ? "border-emerald-500/35 bg-emerald-500/10"
+                            : "border-zinc-800 bg-[#09090B]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCheckedActions((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                          }
+                          className="flex items-start gap-2.5 text-left"
+                        >
+                          <span
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${
+                              done
+                                ? "border-emerald-400 bg-emerald-400 text-black"
+                                : "border-zinc-600 text-transparent"
+                            }`}
+                          >
+                            <Check className="h-3 w-3" />
+                          </span>
+                          <div>
+                            <div
+                              className={`text-xs font-bold ${
+                                done ? "line-through text-zinc-400" : "text-white"
+                              }`}
+                            >
+                              {item.step}
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
+                              {item.detail}
+                            </p>
+                          </div>
+                        </button>
+
+                        {item.targetTab !== "overview" && (
+                          <button
+                            type="button"
+                            onClick={() => setTab(item.targetTab)}
+                            className="no-print shrink-0 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-zinc-700"
+                          >
+                            {item.btn}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 
@@ -526,6 +683,134 @@ export default function AuditDashboard({
           {/* SEO & PACKAGING TAB */}
           {tab === "seo" && (
             <div className="space-y-4">
+              {/* Interactive Viral Title, Description & Tags Generator */}
+              <div className="no-print rounded-2xl border border-[#FF5A1F]/35 bg-[#0D0D10] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                      <Wand2 className="h-4 w-4 text-[#FF5A1F]" />
+                      <span>Create Viral Title, Description &amp; Tags</span>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Apne video ke liye naye viral titles, full description aur 12+ SEO tags 1 click me generate karein
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+                      Angle / Style
+                    </label>
+                    <select
+                      value={seoAngle}
+                      onChange={(e) => setSeoAngle(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-800 bg-[#060607] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
+                    >
+                      <option value="Curiosity & FOMO">Curiosity &amp; FOMO</option>
+                      <option value="How-To / Authority">How-To / Authority</option>
+                      <option value="Bold / Contrarian">Bold / Contrarian</option>
+                      <option value="Storytelling">Storytelling</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+                      Language
+                    </label>
+                    <select
+                      value={seoLang}
+                      onChange={(e) => setSeoLang(e.target.value as "Hinglish" | "English")}
+                      className="w-full rounded-xl border border-zinc-800 bg-[#060607] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
+                    >
+                      <option value="Hinglish">Hinglish</option>
+                      <option value="English">English</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+                      CTA Comment Keyword
+                    </label>
+                    <input
+                      type="text"
+                      value={seoKeyword}
+                      onChange={(e) => setSeoKeyword(e.target.value)}
+                      placeholder="PDF / LINK / AI"
+                      className="w-full rounded-xl border border-zinc-800 bg-[#060607] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      disabled={seoLoading}
+                      onClick={handleGenerateViralSeo}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F5F5F2] py-2 text-xs font-bold text-[#060607] transition hover:bg-white disabled:opacity-50"
+                    >
+                      {seoLoading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" />
+                      )}
+                      <span>{seoLoading ? "Generating..." : "Generate Viral Pack"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {seoError && (
+                  <p className="mt-3 text-xs text-rose-400">{seoError}</p>
+                )}
+
+                {generatedSeo && (
+                  <div className="mt-5 space-y-4 border-t border-zinc-800 pt-4">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                        5 Fresh Viral Titles
+                      </h4>
+                      <div className="mt-2 space-y-1.5">
+                        {generatedSeo.titles.map((t, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#060607] px-3 py-2 text-xs text-white"
+                          >
+                            <span>{t}</span>
+                            <CopyButton text={t} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                          Viral Post Description
+                        </h4>
+                        <CopyButton text={generatedSeo.description} label="Copy Description" />
+                      </div>
+                      <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-zinc-800 bg-[#060607] p-3 font-sans text-xs leading-relaxed text-zinc-200">
+                        {generatedSeo.description}
+                      </pre>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                          SEO Keywords &amp; Tags
+                        </h4>
+                        <CopyButton text={generatedSeo.tags.join(", ")} label="Copy Tags" />
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {generatedSeo.tags.map((tg) => (
+                          <span
+                            key={tg}
+                            className="rounded-lg border border-zinc-800 bg-[#060607] px-2.5 py-1 text-[11px] text-zinc-300"
+                          >
+                            {tg}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
               <div className="print-card rounded-2xl border border-zinc-800 bg-[#111116] p-5 space-y-4">
                 <div>
                   <div className="flex items-center justify-between">

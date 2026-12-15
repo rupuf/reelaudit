@@ -57,6 +57,10 @@ export default function UploadStudio({
 
   const handleFile = (f?: File | null) => {
     if (!f) return;
+    if (f.size > 2.1 * 1024 * 1024 * 1024) {
+      alert("Maximum supported video size is 2 GB.");
+      return;
+    }
     setSelectedFile(f);
   };
 
@@ -190,7 +194,7 @@ export default function UploadStudio({
                     Drop your Reel or YouTube video here
                   </p>
                   <p className="mt-1 text-xs text-zinc-400">
-                    Supports MP4, MOV, WEBM (up to 150 MB recommended for fast local scan)
+                    Supports MP4, MOV, WEBM up to 2 GB (Instant Browser Frame Scan)
                   </p>
                 </div>
                 <div className="pt-1">
