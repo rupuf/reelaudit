@@ -184,7 +184,17 @@ function StudioWorkspace() {
         headers,
         body: fd,
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { report?: AuditReport; error?: string; code?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+      } catch {
+        throw new Error(
+          res.status === 504
+            ? "Analysis timed out on server. Please retry or use a shorter clip."
+            : `Server returned an unexpected response (${res.status}). Please retry.`
+        );
+      }
 
       if (res.status === 402 || data.code === "SUBSCRIPTION_REQUIRED") {
         setPaywallOpen(true);
