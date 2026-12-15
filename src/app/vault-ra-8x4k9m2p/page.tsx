@@ -482,6 +482,8 @@ export default function AdminPanelPage() {
                   type="text"
                   value={settings.razorpay_key_id}
                   onChange={(e) => setSettings({ ...settings, razorpay_key_id: e.target.value })}
+                  autoComplete="off"
+                  name="rzp_key_id_no_autofill"
                   placeholder="rzp_test_xxxxxxxxxxxxx"
                   className="w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-white focus:border-violet-500 focus:outline-none"
                 />
@@ -494,6 +496,8 @@ export default function AdminPanelPage() {
                 <div className="relative">
                   <input
                     type={showRzpSecret ? "text" : "password"}
+                    autoComplete="new-password"
+                    name="rzp_key_secret_no_autofill"
                     value={settings.razorpay_key_secret}
                     onChange={(e) =>
                       setSettings({ ...settings, razorpay_key_secret: e.target.value })
@@ -654,6 +658,8 @@ export default function AdminPanelPage() {
                       <div className="relative">
                         <input
                           type={showGeminiKey ? "text" : "password"}
+                          autoComplete="new-password"
+                          name={`ai_key_${activeMeta.id}_no_autofill`}
                           value={currentKeyVal}
                           onChange={(e) =>
                             setSettings({

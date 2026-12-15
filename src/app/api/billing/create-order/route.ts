@@ -28,8 +28,8 @@ export async function POST(req: Request) {
   const keySecret = settings.razorpay_key_secret.trim();
   const nowIso = new Date().toISOString();
 
-  // If Razorpay keys are configured in Admin Panel, create a real Razorpay Order
-  if (keyId && keySecret) {
+  // If valid Razorpay keys (rzp_...) are configured in Admin Panel, create a real Razorpay Order
+  if (keyId.startsWith("rzp_") && keySecret) {
     try {
       const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
       const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
