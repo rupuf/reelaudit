@@ -95,14 +95,14 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
 
               {user.role === "admin" && (
                 <Link
-                  href="/admin"
+                  href="/vault-ra-8x4k9m2p"
                   className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                    pathname === "/admin"
+                    pathname === "/vault-ra-8x4k9m2p"
                       ? "text-[#F5F5F2]"
                       : "text-[#FF8A61] hover:text-[#FF5A1F]"
                   }`}
                 >
-                  {pathname === "/admin" && (
+                  {pathname === "/vault-ra-8x4k9m2p" && (
                     <motion.span
                       layoutId="nav-pill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}

@@ -34,7 +34,7 @@ function LoginForm() {
       if (nextPath) {
         router.push(nextPath);
       } else if (data.user?.role === "admin") {
-        router.push("/admin");
+        router.push("/vault-ra-8x4k9m2p");
       } else {
         router.push("/studio");
       }
