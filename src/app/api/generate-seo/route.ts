@@ -60,34 +60,37 @@ Return ONLY valid JSON (no markdown fences):
 }`;
 
     if (activeKey && activeKey.startsWith("nvapi-")) {
-      const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${activeKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "meta/llama-3.3-70b-instruct",
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.55,
-          max_tokens: 1200,
-        }),
-      });
-      if (nvRes.ok) {
-        const nvJson = (await nvRes.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const raw = (nvJson.choices?.[0]?.message?.content || "").trim();
-        const s = raw.indexOf("{");
-        const e = raw.lastIndexOf("}");
-        if (s >= 0 && e > s) {
-          const parsed = JSON.parse(raw.slice(s, e + 1));
-          return NextResponse.json({
-            titles: Array.isArray(parsed.titles) ? parsed.titles : [],
-            description: String(parsed.description || ""),
-            tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-            source: "ai",
-          });
+      for (const modelId of ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b"]) {
+        const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${activeKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.55,
+            max_tokens: 1200,
+          }),
+        });
+        if (nvRes.ok) {
+          const nvJson = (await nvRes.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const raw = (nvJson.choices?.[0]?.message?.content || "").trim();
+          const s = raw.indexOf("{");
+          const e = raw.lastIndexOf("}");
+          if (s >= 0 && e > s) {
+            const parsed = JSON.parse(raw.slice(s, e + 1));
+            return NextResponse.json({
+              titles: Array.isArray(parsed.titles) ? parsed.titles : [],
+              description: String(parsed.description || ""),
+              tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+              source: "ai",
+            });
+          }
+          break;
         }
       }
     } else if (activeKey) {

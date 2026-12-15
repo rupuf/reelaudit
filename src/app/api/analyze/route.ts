@@ -347,27 +347,49 @@ Return ONLY valid JSON matching this exact shape (no markdown fences):
   }
 
   const hasImages = contentParts.length > 1;
-  const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: hasImages ? "meta/llama-3.2-90b-vision-instruct" : "meta/llama-3.3-70b-instruct",
-      messages: [{ role: "user", content: hasImages ? contentParts : prompt }],
-      temperature: 0.35,
-      max_tokens: 2400,
-    }),
-  });
+  const candidateModels = hasImages
+    ? [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "qwen/qwen4-35b-a3b",
+      ]
+    : ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b"];
 
-  if (!nvRes.ok) {
-    throw new Error(`NVIDIA AI request failed (${nvRes.status}): ${await nvRes.text()}`);
+  let nvJson: { choices?: Array<{ message?: { content?: string } }> } | null = null;
+  let lastErr = "";
+
+  for (const modelId of candidateModels) {
+    const isVision = modelId.includes("-vl-") || modelId.includes("omni");
+    const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: modelId,
+        messages: [{ role: "user", content: hasImages && isVision ? contentParts : prompt }],
+        temperature: 0.35,
+        max_tokens: 2400,
+      }),
+    });
+
+    if (nvRes.ok) {
+      nvJson = (await nvRes.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      break;
+    }
+    lastErr = `(${nvRes.status} on ${modelId}): ${await nvRes.text()}`;
+    if (nvRes.status !== 404 && nvRes.status !== 410 && nvRes.status !== 400) {
+      break;
+    }
   }
 
-  const nvJson = (await nvRes.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
+  if (!nvJson) {
+    throw new Error(`NVIDIA AI request failed ${lastErr}`);
+  }
   const rawText = nvJson.choices?.[0]?.message?.content;
   if (!rawText) throw new Error("Empty response from NVIDIA AI.");
 
