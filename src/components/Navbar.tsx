@@ -213,7 +213,7 @@ export default function Navbar({ onOpenApiKey }: NavbarProps) {
                   href="/signup"
                   className="rounded-lg bg-[#F5F5F2] px-3.5 py-1.5 text-xs font-bold text-[#060607] transition hover:bg-white sm:text-sm"
                 >
-                  Get Started · ₹{publicSettings.starterPriceInr}
+                  Get Started
                 </Link>
               </>
             )}

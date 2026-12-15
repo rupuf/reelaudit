@@ -26,8 +26,8 @@ import BrandMark from "@/components/BrandMark";
 
 const FAQS = [
   {
-    q: "What is included in Starter (₹299/mo) vs Pro (₹499/mo)?",
-    a: "Starter gives you full video retention & hook audits (up to 2 GB files), audio & frame telemetry, 9:16 Safe-Zone HUD, and timestamped cut plans. Pro (₹499/mo) unlocks extra growth features: 1-Click Viral Title/Description/Tags Generator, 3 AI-Rewritten Hinglish/English Hooks, and Client PDF Export.",
+    q: "How do I start auditing my videos on ReelAudit?",
+    a: "Create your creator account in 15 seconds, open the Studio Workbench, and drop any Instagram Reel, YouTube Short, or YouTube video (up to 2 GB) for instant retention & hook diagnostics.",
   },
   {
     q: "Does ReelAudit actually inspect my video & audio tracks?",
@@ -35,11 +35,11 @@ const FAQS = [
   },
   {
     q: "Which formats and creator platforms are supported?",
-    a: "Upload MP4, MOV, or WEBM files for Instagram Reels (9:16), YouTube Shorts (9:16), or long-form YouTube videos (16:9).",
+    a: "Upload MP4, MOV, or WEBM files up to 2 GB for Instagram Reels (9:16), YouTube Shorts (9:16), or long-form YouTube videos (16:9).",
   },
   {
-    q: "How can I pay for Starter or Pro?",
-    a: "Pay securely in seconds with Google Pay, PhonePe, Paytm UPI, Credit/Debit Cards, or NetBanking.",
+    q: "What do I get after running a video audit?",
+    a: "You get a step-by-step Action Checklist, timestamped mistakes synced to the video player, 9:16 Safe-Zone HUD overlays, rewritten Hinglish/English hooks, and viral title/description/SEO tag packs.",
   },
 ];
 
@@ -117,17 +117,15 @@ export default function LandingPage() {
                   className="inline-flex items-center gap-2 rounded-xl bg-[#F5F5F2] px-6 py-3.5 text-sm font-bold text-[#060607] shadow-lg shadow-white/[0.06] transition hover:bg-white"
                 >
                   <span>
-                    {user
-                      ? "Open Studio Workbench"
-                      : `Get Started — ₹${publicSettings.starterPriceInr}/mo`}
+                    {user ? "Open Studio Workbench" : "Get Started"}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  href="/pricing"
+                  href="/#features"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#0D0D10] px-5 py-3.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#F5F5F2] transition hover:border-white/30 hover:bg-white/[0.06]"
                 >
-                  <span>Pro Plan · ₹{publicSettings.proPriceInr}/mo</span>
+                  <span>Explore Capabilities</span>
                 </Link>
               </div>
 
@@ -138,11 +136,11 @@ export default function LandingPage() {
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  INSTANT ACTIVATION
+                  9:16 SAFE-ZONE HUD
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  UPI, CARDS &amp; NETBANKING
+                  HINGLISH &amp; ENGLISH HOOKS
                 </span>
               </div>
             </BlurFade>
@@ -482,115 +480,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* EDITORIAL PRICING */}
-      <section className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
-        <BlurFade>
-          <div className="text-center">
-            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#FF5A1F]">
-              03 / MEMBERSHIP
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#F5F5F2] sm:text-5xl">
-              Starter ₹{publicSettings.starterPriceInr}/mo.{" "}
-              <span className="font-serif font-normal italic">Pro ₹{publicSettings.proPriceInr}/mo.</span>
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-[#8A8A93]">
-              Instant activation with UPI, Cards, or NetBanking. Upgrade to Pro for extra AI viral titles, descriptions &amp; PDF exports.
-            </p>
-          </div>
-        </BlurFade>
-
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <BlurFade delay={0.05}>
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0D0D10] p-7">
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-[#8A8A93]">
-                  STARTER PLAN
-                </span>
-                <h3 className="mt-2 text-xl font-bold text-[#F5F5F2]">
-                  {publicSettings.siteName} Starter
-                </h3>
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
-                    ₹{publicSettings.starterPriceInr}
-                  </span>
-                  <span className="font-mono text-xs text-[#8A8A93]">
-                    / month
-                  </span>
-                </div>
-                <ul className="mt-6 space-y-2.5 text-xs text-[#B4B4BC]">
-                  {[
-                    "Full Video Hook & Retention Audits (Up to 2 GB)",
-                    "Audio Dead-Air & Scene-Cut Telemetry",
-                    "9:16 Safe-Zone HUD Overlay & Cut Plan",
-                    "Cloud Audit History Dashboard",
-                  ].map((f) => (
-                    <li key={f} className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Link
-                href={user ? "/billing" : "/signup"}
-                className="mt-7 block w-full rounded-xl border border-white/15 bg-white/[0.05] py-3 text-center text-xs font-bold text-[#F5F5F2] transition hover:bg-white/[0.1]"
-              >
-                {user ? `Get Starter — ₹${publicSettings.starterPriceInr}/mo` : `Subscribe Starter — ₹${publicSettings.starterPriceInr}/mo`}
-              </Link>
-            </div>
-          </BlurFade>
-
-          <BlurFade delay={0.1}>
-            <div className="relative flex h-full flex-col justify-between rounded-2xl border border-[#FF5A1F]/40 bg-[#0F0F13] p-7 shadow-[0_20px_80px_rgba(255,90,31,0.08)]">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5A1F]">
-                    PRO PLAN
-                  </span>
-                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                    EXTRA FEATURES
-                  </span>
-                </div>
-                <h3 className="mt-2 text-xl font-bold text-[#F5F5F2]">
-                  {publicSettings.siteName} Pro Monthly
-                </h3>
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-mono text-4xl font-bold text-[#F5F5F2]">
-                    ₹{publicSettings.proPriceInr}
-                  </span>
-                  <span className="font-mono text-xs text-[#8A8A93]">/ month</span>
-                </div>
-                <ul className="mt-6 space-y-2.5 text-xs text-[#D4D4DC]">
-                  {[
-                    "Everything in Starter (Unlimited Audits up to 2 GB)",
-                    "1-Click Viral Title, Description & SEO Tags Generator",
-                    "3 AI-Rewritten Spoken Hooks (Hinglish & English)",
-                    "1-Click Export Print/PDF Client Reports",
-                  ].map((f) => (
-                    <li key={f} className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[#FF5A1F]" />
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Link
-                href={user ? "/billing" : "/signup"}
-                className="mt-7 block w-full rounded-xl bg-[#F5F5F2] py-3 text-center text-xs font-bold text-[#060607] transition hover:bg-white"
-              >
-                {user
-                  ? `Upgrade Pro — ₹${publicSettings.proPriceInr}/mo`
-                  : `Get Pro — ₹${publicSettings.proPriceInr}/mo →`}
-              </Link>
-            </div>
-          </BlurFade>
-        </div>
-      </section>
-
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-4 pb-20 sm:px-6">
+      <section className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
         <h2 className="text-center text-2xl font-bold tracking-tight text-[#F5F5F2]">
           Frequently Asked{" "}
           <span className="font-serif font-normal italic">Questions</span>

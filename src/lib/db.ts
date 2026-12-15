@@ -167,10 +167,7 @@ async function runSchemaAndSeeds(): Promise<void> {
     ["ai_provider", "nvidia"],
     ["nvidia_api_key", ""],
     ["gemini_api_key", ""],
-    [
-      "announcement_banner",
-      "Starter Plan ₹299/mo & Pro Plan ₹499/mo — Unlock full creator retention & viral SEO tools today.",
-    ],
+    ["announcement_banner", ""],
     ["support_email", "support@reelaudit.ai"],
   ];
 

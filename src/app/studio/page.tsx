@@ -188,7 +188,7 @@ function StudioWorkspace() {
 
       if (res.status === 402 || data.code === "SUBSCRIPTION_REQUIRED") {
         setPaywallOpen(true);
-        throw new Error(data.error || "Trial ended — please upgrade to continue.");
+        throw new Error(data.error || "Active subscription required to continue.");
       }
       if (!res.ok || !data.report) {
         throw new Error(data.error || "Analysis failed.");
