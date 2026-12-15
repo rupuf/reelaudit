@@ -471,13 +471,18 @@ export async function POST(req: NextRequest) {
     }
 
     const adminSettings = await getAllSettings();
-    usedKey = (
-      req.headers.get("x-gemini-api-key") ||
-      adminSettings.gemini_api_key ||
-      process.env.NVIDIA_API_KEY ||
-      process.env.GEMINI_API_KEY ||
-      ""
-    ).trim();
+    const headerKey = (req.headers.get("x-gemini-api-key") || "").trim();
+    const prefNvidia = adminSettings.ai_provider === "nvidia";
+    const nvidiaKey = (adminSettings.nvidia_api_key || process.env.NVIDIA_API_KEY || "").trim();
+    const geminiKey = (adminSettings.gemini_api_key || process.env.GEMINI_API_KEY || "").trim();
+
+    if (headerKey) {
+      usedKey = headerKey;
+    } else if (prefNvidia) {
+      usedKey = nvidiaKey || geminiKey;
+    } else {
+      usedKey = geminiKey || nvidiaKey;
+    }
 
     const formData = await req.formData();
     const videoFile = formData.get("video");

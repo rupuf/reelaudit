@@ -9,6 +9,8 @@ const SETTING_KEYS: Array<keyof AdminSettings> = [
   "razorpay_key_id",
   "razorpay_key_secret",
   "razorpay_mode",
+  "ai_provider",
+  "nvidia_api_key",
   "gemini_api_key",
   "announcement_banner",
   "support_email",
@@ -29,6 +31,8 @@ export async function getAllSettings(): Promise<AdminSettings> {
     razorpay_key_id: map.razorpay_key_id || "",
     razorpay_key_secret: map.razorpay_key_secret || "",
     razorpay_mode: map.razorpay_mode === "live" ? "live" : "test",
+    ai_provider: map.ai_provider === "gemini" ? "gemini" : "nvidia",
+    nvidia_api_key: map.nvidia_api_key || "",
     gemini_api_key: map.gemini_api_key || "",
     announcement_banner: map.announcement_banner || "",
     support_email: map.support_email || "support@reelaudit.ai",
@@ -44,7 +48,12 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     trialAuditLimit: Math.max(1, Number.parseInt(s.trial_audit_limit, 10) || 5),
     razorpayConfigured: Boolean(s.razorpay_key_id.trim() && s.razorpay_key_secret.trim()),
     razorpayMode: s.razorpay_mode,
-    geminiConfigured: Boolean(s.gemini_api_key.trim() || (process.env.GEMINI_API_KEY || "").trim()),
+    geminiConfigured: Boolean(
+      s.nvidia_api_key.trim() ||
+        s.gemini_api_key.trim() ||
+        (process.env.NVIDIA_API_KEY || "").trim() ||
+        (process.env.GEMINI_API_KEY || "").trim()
+    ),
     announcementBanner: s.announcement_banner,
     supportEmail: s.support_email,
   };

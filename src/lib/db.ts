@@ -155,6 +155,8 @@ async function runSchemaAndSeeds(): Promise<void> {
     ["razorpay_key_id", ""],
     ["razorpay_key_secret", ""],
     ["razorpay_mode", "test"],
+    ["ai_provider", "nvidia"],
+    ["nvidia_api_key", ""],
     ["gemini_api_key", ""],
     [
       "announcement_banner",

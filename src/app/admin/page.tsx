@@ -580,14 +580,55 @@ export default function AdminPanelPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Global AI Engine API Key (NVIDIA NIM `nvapi-...` or Gemini `AIzaSy...`)
+                  Active AI Engine Provider (1-Click Switch)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: "nvidia", label: "NVIDIA NIM (Free)" },
+                      { id: "gemini", label: "Google Gemini" },
+                    ] as const
+                  ).map((prov) => (
+                    <button
+                      key={prov.id}
+                      type="button"
+                      onClick={() => setSettings({ ...settings, ai_provider: prov.id })}
+                      className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        settings.ai_provider === prov.id
+                          ? "border-violet-500 bg-violet-500/20 text-white"
+                          : "border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {prov.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                  {settings.ai_provider === "nvidia"
+                    ? "NVIDIA NIM API Key (`nvapi-...`)"
+                    : "Google Gemini API Key (`AIzaSy...`)"}
                 </label>
                 <div className="relative">
                   <input
                     type={showGeminiKey ? "text" : "password"}
-                    value={settings.gemini_api_key}
-                    onChange={(e) => setSettings({ ...settings, gemini_api_key: e.target.value })}
-                    placeholder="nvapi-... or AIzaSy..."
+                    value={
+                      settings.ai_provider === "nvidia"
+                        ? settings.nvidia_api_key
+                        : settings.gemini_api_key
+                    }
+                    onChange={(e) =>
+                      setSettings(
+                        settings.ai_provider === "nvidia"
+                          ? { ...settings, nvidia_api_key: e.target.value }
+                          : { ...settings, gemini_api_key: e.target.value }
+                      )
+                    }
+                    placeholder={
+                      settings.ai_provider === "nvidia" ? "nvapi-xxxxxxxx..." : "AIzaSy..."
+                    }
                     className="w-full rounded-xl border border-zinc-800 bg-[#09090B] py-2.5 pl-3.5 pr-10 font-mono text-xs text-white focus:border-violet-500 focus:outline-none"
                   />
                   <button
