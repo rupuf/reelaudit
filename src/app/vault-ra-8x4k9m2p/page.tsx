@@ -32,6 +32,7 @@ import {
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/components/AuthProvider";
 import { AccessState, AdminSettings, PaymentRecord, UserPublic } from "@/types/audit";
+import { AI_PROVIDERS, getProviderMeta } from "@/lib/aiProviders";
 
 type AdminTab = "overview" | "users" | "settings" | "payments";
 
@@ -585,64 +586,96 @@ export default function AdminPanelPage() {
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                   Active AI Engine Provider (1-Click Switch)
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: "nvidia", label: "NVIDIA NIM (Free)" },
-                      { id: "gemini", label: "Google Gemini" },
-                    ] as const
-                  ).map((prov) => (
-                    <button
-                      key={prov.id}
-                      type="button"
-                      onClick={() => setSettings({ ...settings, ai_provider: prov.id })}
-                      className={`rounded-xl border py-2 text-xs font-bold transition ${
-                        settings.ai_provider === prov.id
-                          ? "border-violet-500 bg-violet-500/20 text-white"
-                          : "border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      {prov.label}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {AI_PROVIDERS.map((prov) => {
+                    const hasKey = Boolean((settings[prov.keyField] || "").trim());
+                    const active = settings.ai_provider === prov.id;
+                    return (
+                      <button
+                        key={prov.id}
+                        type="button"
+                        onClick={() => {
+                          const hasModel = prov.models.some((m) => m.id === settings.ai_model);
+                          setSettings({
+                            ...settings,
+                            ai_provider: prov.id,
+                            ai_model: hasModel ? settings.ai_model : prov.defaultModel,
+                          });
+                        }}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-violet-500 bg-violet-500/20 text-white"
+                            : "border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <span className="truncate">{prov.shortLabel}</span>
+                        <span
+                          className={`ml-1.5 h-2 w-2 shrink-0 rounded-full ${
+                            hasKey ? "bg-emerald-400" : "bg-zinc-700"
+                          }`}
+                          title={hasKey ? "API key saved" : "No API key"}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  {settings.ai_provider === "nvidia"
-                    ? "NVIDIA NIM API Key (`nvapi-...`)"
-                    : "Google Gemini API Key (`AIzaSy...`)"}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showGeminiKey ? "text" : "password"}
-                    value={
-                      settings.ai_provider === "nvidia"
-                        ? settings.nvidia_api_key
-                        : settings.gemini_api_key
-                    }
-                    onChange={(e) =>
-                      setSettings(
-                        settings.ai_provider === "nvidia"
-                          ? { ...settings, nvidia_api_key: e.target.value }
-                          : { ...settings, gemini_api_key: e.target.value }
-                      )
-                    }
-                    placeholder={
-                      settings.ai_provider === "nvidia" ? "nvapi-xxxxxxxx..." : "AIzaSy..."
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-[#09090B] py-2.5 pl-3.5 pr-10 font-mono text-xs text-white focus:border-violet-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowGeminiKey(!showGeminiKey)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                  >
-                    {showGeminiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
+              {(() => {
+                const activeMeta = getProviderMeta(settings.ai_provider);
+                const selectedModel = activeMeta.models.some((m) => m.id === settings.ai_model)
+                  ? settings.ai_model
+                  : activeMeta.defaultModel;
+                const currentKeyVal = settings[activeMeta.keyField] || "";
+
+                return (
+                  <>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                        Active Model ({activeMeta.label})
+                      </label>
+                      <select
+                        value={selectedModel}
+                        onChange={(e) => setSettings({ ...settings, ai_model: e.target.value })}
+                        className="w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-2.5 text-xs font-semibold text-white focus:border-violet-500 focus:outline-none"
+                      >
+                        {activeMeta.models.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                        {activeMeta.keyHint}
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showGeminiKey ? "text" : "password"}
+                          value={currentKeyVal}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              [activeMeta.keyField]: e.target.value,
+                            })
+                          }
+                          placeholder={activeMeta.keyPlaceholder}
+                          className="w-full rounded-xl border border-zinc-800 bg-[#09090B] py-2.5 pl-3.5 pr-10 font-mono text-xs text-white focus:border-violet-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowGeminiKey(!showGeminiKey)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                        >
+                          {showGeminiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-300">

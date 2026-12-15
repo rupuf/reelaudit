@@ -1,5 +1,6 @@
 import { dbAll, dbRun } from "./db";
 import { AdminSettings, PublicSettings } from "@/types/audit";
+import { AI_PROVIDERS, getProviderKey, isValidAIProvider } from "./aiProviders";
 
 const SETTING_KEYS: Array<keyof AdminSettings> = [
   "site_name",
@@ -11,8 +12,13 @@ const SETTING_KEYS: Array<keyof AdminSettings> = [
   "razorpay_key_secret",
   "razorpay_mode",
   "ai_provider",
+  "ai_model",
   "nvidia_api_key",
   "gemini_api_key",
+  "openai_api_key",
+  "groq_api_key",
+  "openrouter_api_key",
+  "anthropic_api_key",
   "announcement_banner",
   "support_email",
 ];
@@ -33,9 +39,14 @@ export async function getAllSettings(): Promise<AdminSettings> {
     razorpay_key_id: map.razorpay_key_id || "",
     razorpay_key_secret: map.razorpay_key_secret || "",
     razorpay_mode: map.razorpay_mode === "live" ? "live" : "test",
-    ai_provider: map.ai_provider === "gemini" ? "gemini" : "nvidia",
+    ai_provider: isValidAIProvider(map.ai_provider) ? map.ai_provider : "nvidia",
+    ai_model: map.ai_model || "auto",
     nvidia_api_key: map.nvidia_api_key || "",
     gemini_api_key: map.gemini_api_key || "",
+    openai_api_key: map.openai_api_key || "",
+    groq_api_key: map.groq_api_key || "",
+    openrouter_api_key: map.openrouter_api_key || "",
+    anthropic_api_key: map.anthropic_api_key || "",
     announcement_banner: map.announcement_banner || "",
     support_email: map.support_email || "support@reelaudit.ai",
   };
@@ -54,12 +65,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     trialAuditLimit: Math.max(0, Number.parseInt(s.trial_audit_limit, 10) || 0),
     razorpayConfigured: Boolean(s.razorpay_key_id.trim() && s.razorpay_key_secret.trim()),
     razorpayMode: s.razorpay_mode,
-    geminiConfigured: Boolean(
-      s.nvidia_api_key.trim() ||
-        s.gemini_api_key.trim() ||
-        (process.env.NVIDIA_API_KEY || "").trim() ||
-        (process.env.GEMINI_API_KEY || "").trim()
-    ),
+    geminiConfigured: AI_PROVIDERS.some((p) => Boolean(getProviderKey(s, p.id))),
     announcementBanner: s.announcement_banner,
     supportEmail: s.support_email,
   };

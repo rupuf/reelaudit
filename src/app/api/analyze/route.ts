@@ -15,6 +15,8 @@ import { computeAccessState, getSessionUser, toUserPublic } from "@/lib/auth";
 import { getAllSettings, getPublicSettings } from "@/lib/settings";
 import { dbGet, dbRun } from "@/lib/db";
 import { generateId } from "@/lib/crypto";
+import { AIProviderId, getProviderMeta, resolveActiveAI } from "@/lib/aiProviders";
+import { runProviderJsonPrompt } from "@/lib/aiClient";
 
 const execFileAsync = promisify(execFile);
 
@@ -129,6 +131,7 @@ async function deleteGeminiFile(apiKey: string, fileName: string): Promise<void>
 
 async function analyzeWithGemini(opts: {
   apiKey: string;
+  model?: string;
   fileUri: string;
   mimeType: string;
   fileName: string;
@@ -137,7 +140,7 @@ async function analyzeWithGemini(opts: {
   language: LanguageMode;
   telemetry: LocalTelemetry;
 }): Promise<AuditReport> {
-  const { apiKey, fileUri, mimeType, fileName, platform, niche, language, telemetry } = opts;
+  const { apiKey, model = "gemini-2.5-flash", fileUri, mimeType, fileName, platform, niche, language, telemetry } = opts;
   const langRule =
     language === "Hinglish"
       ? "Write ALL titles, summaries, mistake titles, descriptions, fixes, hook rewrites, captions, and thumbnail ideas in natural, crisp creator Hinglish (Hindi words written cleanly in Roman script + English tech terms)."
@@ -211,7 +214,7 @@ Return ONLY valid JSON matching this exact shape (no markdown fences):
 }`;
 
   const genRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -272,15 +275,17 @@ Return ONLY valid JSON matching this exact shape (no markdown fences):
   };
 }
 
-async function analyzeWithNvidia(opts: {
+async function analyzeWithProvider(opts: {
+  provider: AIProviderId;
   apiKey: string;
+  model: string;
   fileName: string;
   platform: PlatformType;
   niche: string;
   language: LanguageMode;
   telemetry: LocalTelemetry;
 }): Promise<AuditReport> {
-  const { apiKey, fileName, platform, niche, language, telemetry } = opts;
+  const { provider, apiKey, model, fileName, platform, niche, language, telemetry } = opts;
   const langRule =
     language === "Hinglish"
       ? "Write ALL titles, summaries, mistake titles, descriptions, fixes, hook rewrites, captions, and thumbnail ideas in natural, crisp creator Hinglish (Hindi words written cleanly in Roman script + English tech terms)."
@@ -339,77 +344,15 @@ Return ONLY valid JSON matching this exact shape (no markdown fences):
   }
 }`;
 
-  const keyframes = (telemetry.keyframes || []).slice(0, 2);
-  const contentParts: Array<Record<string, unknown>> = [{ type: "text", text: prompt }];
-  for (const kf of keyframes) {
-    if (kf?.dataUrl) {
-      contentParts.push({ type: "image_url", image_url: { url: kf.dataUrl } });
-    }
-  }
-
-  const hasImages = contentParts.length > 1;
-  const candidateModels = hasImages
-    ? [
-        "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "nvidia/nemotron-3.5-lightning-30b-a3b",
-        "qwen/qwen4-35b-a3b",
-      ]
-    : ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b"];
-
-  let nvJson: { choices?: Array<{ message?: { content?: string } }> } | null = null;
-  let lastErr = "";
-
-  for (const modelId of candidateModels) {
-    const isVision = modelId.includes("-vl-") || modelId.includes("omni");
-    try {
-      const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: modelId,
-          messages: [{ role: "user", content: hasImages && isVision ? contentParts : prompt }],
-          temperature: 0.35,
-          max_tokens: 2048,
-        }),
-        signal: AbortSignal.timeout(isVision ? 28000 : 22000),
-      });
-
-      if (nvRes.ok) {
-        nvJson = (await nvRes.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        break;
-      }
-      lastErr = `(${nvRes.status} on ${modelId}): ${await nvRes.text()}`;
-      if (nvRes.status !== 404 && nvRes.status !== 410 && nvRes.status !== 400 && nvRes.status !== 429 && nvRes.status < 500) {
-        break;
-      }
-    } catch (fetchErr) {
-      lastErr = `(timeout/network on ${modelId}): ${fetchErr instanceof Error ? fetchErr.message : "Request timed out"}`;
-    }
-  }
-
-  if (!nvJson) {
-    throw new Error(`NVIDIA AI request failed ${lastErr}`);
-  }
-  const rawText = nvJson.choices?.[0]?.message?.content;
-  if (!rawText) throw new Error("Empty response from NVIDIA AI.");
-
-  const cleanJsonText = rawText
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/```$/i, "")
-    .trim();
-  const jsonStart = cleanJsonText.indexOf("{");
-  const jsonEnd = cleanJsonText.lastIndexOf("}");
-  const parsed = JSON.parse(
-    jsonStart >= 0 && jsonEnd > jsonStart
-      ? cleanJsonText.slice(jsonStart, jsonEnd + 1)
-      : cleanJsonText
-  );
+  const parsed = await runProviderJsonPrompt({
+    provider,
+    apiKey,
+    model,
+    prompt,
+    keyframes: telemetry.keyframes || [],
+    temperature: 0.35,
+    maxTokens: 2048,
+  });
 
   return {
     id: generateId("aud"),
@@ -419,17 +362,17 @@ Return ONLY valid JSON matching this exact shape (no markdown fences):
     niche,
     language,
     engine: "gemini",
-    overallVerdict: parsed.overallVerdict || "Strong Potential",
-    summary: parsed.summary || "",
-    scores: parsed.scores,
-    radar: Array.isArray(parsed.radar) ? parsed.radar : [],
-    strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
-    priorityFixes: Array.isArray(parsed.priorityFixes) ? parsed.priorityFixes : [],
-    mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
-    retentionCurve: Array.isArray(parsed.retentionCurve) ? parsed.retentionCurve : [],
-    hookRewrites: Array.isArray(parsed.hookRewrites) ? parsed.hookRewrites : [],
-    cutPlan: Array.isArray(parsed.cutPlan) ? parsed.cutPlan : [],
-    seo: parsed.seo,
+    overallVerdict: (parsed.overallVerdict as AuditReport["overallVerdict"]) || "Strong Potential",
+    summary: String(parsed.summary || ""),
+    scores: parsed.scores as AuditReport["scores"],
+    radar: Array.isArray(parsed.radar) ? (parsed.radar as AuditReport["radar"]) : [],
+    strengths: Array.isArray(parsed.strengths) ? (parsed.strengths as string[]) : [],
+    priorityFixes: Array.isArray(parsed.priorityFixes) ? (parsed.priorityFixes as string[]) : [],
+    mistakes: Array.isArray(parsed.mistakes) ? (parsed.mistakes as AuditReport["mistakes"]) : [],
+    retentionCurve: Array.isArray(parsed.retentionCurve) ? (parsed.retentionCurve as AuditReport["retentionCurve"]) : [],
+    hookRewrites: Array.isArray(parsed.hookRewrites) ? (parsed.hookRewrites as AuditReport["hookRewrites"]) : [],
+    cutPlan: Array.isArray(parsed.cutPlan) ? (parsed.cutPlan as AuditReport["cutPlan"]) : [],
+    seo: parsed.seo as AuditReport["seo"],
     telemetry,
   };
 }
@@ -499,17 +442,8 @@ export async function POST(req: NextRequest) {
 
     const adminSettings = await getAllSettings();
     const headerKey = (req.headers.get("x-gemini-api-key") || "").trim();
-    const prefNvidia = adminSettings.ai_provider === "nvidia";
-    const nvidiaKey = (adminSettings.nvidia_api_key || process.env.NVIDIA_API_KEY || "").trim();
-    const geminiKey = (adminSettings.gemini_api_key || process.env.GEMINI_API_KEY || "").trim();
-
-    if (headerKey) {
-      usedKey = headerKey;
-    } else if (prefNvidia) {
-      usedKey = nvidiaKey || geminiKey;
-    } else {
-      usedKey = geminiKey || nvidiaKey;
-    }
+    const resolvedAI = resolveActiveAI(adminSettings, headerKey);
+    usedKey = resolvedAI.apiKey;
 
     const formData = await req.formData();
     const videoFile = formData.get("video");
@@ -586,36 +520,13 @@ export async function POST(req: NextRequest) {
     const mimeType = inferMimeType(fileName, fileType);
 
     let report: AuditReport;
-    if (usedKey && usedKey.startsWith("nvapi-")) {
-      try {
-        report = await analyzeWithNvidia({
-          apiKey: usedKey,
-          fileName,
-          platform,
-          niche,
-          language,
-          telemetry: finalTelemetry,
-        });
-      } catch (nvErr) {
-        const msg = nvErr instanceof Error ? nvErr.message : "AI analysis failed";
-        report = buildLocalFallbackAudit({
-          fileName,
-          platform,
-          niche,
-          language,
-          telemetry: finalTelemetry,
-          warning:
-            user.role === "admin"
-              ? `NVIDIA AI fallback (${msg.slice(0, 90)}). Showing signal & frame audit.`
-              : "Signal & frame telemetry completed — audio silences, cut pace, and safe zones analyzed.",
-        });
-      }
-    } else if (usedKey && tmpPath) {
+    if (usedKey && resolvedAI.provider === "gemini" && tmpPath) {
       try {
         const uploaded = await uploadToGeminiFiles(usedKey, tmpPath, mimeType, fileName);
         geminiFileName = uploaded.name;
         report = await analyzeWithGemini({
           apiKey: usedKey,
+          model: resolvedAI.model,
           fileUri: uploaded.uri,
           mimeType,
           fileName,
@@ -634,7 +545,34 @@ export async function POST(req: NextRequest) {
           telemetry: finalTelemetry,
           warning:
             user.role === "admin"
-              ? `AI Engine fallback (${msg.slice(0, 90)}). Showing signal & frame audit.`
+              ? `Gemini (${resolvedAI.model}) fallback (${msg.slice(0, 90)}). Showing signal & frame audit.`
+              : "Signal & frame telemetry completed — audio silences, cut pace, and safe zones analyzed.",
+        });
+      }
+    } else if (usedKey) {
+      try {
+        report = await analyzeWithProvider({
+          provider: resolvedAI.provider,
+          apiKey: usedKey,
+          model: resolvedAI.model,
+          fileName,
+          platform,
+          niche,
+          language,
+          telemetry: finalTelemetry,
+        });
+      } catch (aiErr) {
+        const msg = aiErr instanceof Error ? aiErr.message : "AI analysis failed";
+        const meta = getProviderMeta(resolvedAI.provider);
+        report = buildLocalFallbackAudit({
+          fileName,
+          platform,
+          niche,
+          language,
+          telemetry: finalTelemetry,
+          warning:
+            user.role === "admin"
+              ? `${meta.shortLabel} (${resolvedAI.model}) fallback (${msg.slice(0, 90)}). Showing signal & frame audit.`
               : "Signal & frame telemetry completed — audio silences, cut pace, and safe zones analyzed.",
         });
       }

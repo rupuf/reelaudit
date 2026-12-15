@@ -172,9 +172,14 @@ export interface AdminSettings {
   razorpay_key_id: string;
   razorpay_key_secret: string;
   razorpay_mode: "test" | "live";
-  ai_provider: "nvidia" | "gemini";
+  ai_provider: "nvidia" | "gemini" | "openai" | "groq" | "openrouter" | "anthropic";
+  ai_model: string;
   nvidia_api_key: string;
   gemini_api_key: string;
+  openai_api_key: string;
+  groq_api_key: string;
+  openrouter_api_key: string;
+  anthropic_api_key: string;
   announcement_banner: string;
   support_email: string;
 }

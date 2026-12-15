@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { computeAccessState, getSessionUser } from "@/lib/auth";
 import { getAllSettings, getPublicSettings } from "@/lib/settings";
+import { resolveActiveAI } from "@/lib/aiProviders";
+import { runProviderJsonPrompt } from "@/lib/aiClient";
 
 export const runtime = "nodejs";
 
@@ -35,10 +37,7 @@ export async function POST(req: NextRequest) {
     const fileName = String(body.fileName || "video.mp4");
 
     const adminSettings = await getAllSettings();
-    const prefNvidia = adminSettings.ai_provider === "nvidia";
-    const nvidiaKey = (adminSettings.nvidia_api_key || process.env.NVIDIA_API_KEY || "").trim();
-    const geminiKey = (adminSettings.gemini_api_key || process.env.GEMINI_API_KEY || "").trim();
-    const activeKey = prefNvidia ? nvidiaKey || geminiKey : geminiKey || nvidiaKey;
+    const { provider, apiKey, model } = resolveActiveAI(adminSettings);
 
     const langRule =
       language === "Hinglish"
@@ -59,66 +58,26 @@ Return ONLY valid JSON (no markdown fences):
   "tags": ["tag1", "tag2", "tag3", "tag4", "tag5", "tag6", "tag7", "tag8", "tag9", "tag10", "tag11", "tag12"]
 }`;
 
-    if (activeKey && activeKey.startsWith("nvapi-")) {
-      for (const modelId of ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b"]) {
-        const nvRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${activeKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: modelId,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.55,
-            max_tokens: 1200,
-          }),
+    if (apiKey) {
+      try {
+        const parsed = await runProviderJsonPrompt({
+          provider,
+          apiKey,
+          model,
+          prompt,
+          temperature: 0.55,
+          maxTokens: 1200,
         });
-        if (nvRes.ok) {
-          const nvJson = (await nvRes.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const raw = (nvJson.choices?.[0]?.message?.content || "").trim();
-          const s = raw.indexOf("{");
-          const e = raw.lastIndexOf("}");
-          if (s >= 0 && e > s) {
-            const parsed = JSON.parse(raw.slice(s, e + 1));
-            return NextResponse.json({
-              titles: Array.isArray(parsed.titles) ? parsed.titles : [],
-              description: String(parsed.description || ""),
-              tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-              source: "ai",
-            });
-          }
-          break;
-        }
-      }
-    } else if (activeKey) {
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(activeKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.55 },
-          }),
-        }
-      );
-      if (gRes.ok) {
-        const gJson = (await gRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const raw = (gJson.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (raw) {
-          const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
-          return NextResponse.json({
-            titles: Array.isArray(parsed.titles) ? parsed.titles : [],
-            description: String(parsed.description || ""),
-            tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-            source: "ai",
-          });
-        }
+        return NextResponse.json({
+          titles: Array.isArray(parsed.titles) ? parsed.titles : [],
+          description: String(parsed.description || ""),
+          tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+          source: "ai",
+          provider,
+          model,
+        });
+      } catch {
+        // Fall through to smart instant fallback
       }
     }
 
